@@ -518,7 +518,7 @@ function cardBody(c){
   const lotWait=c.lot==='확인 필요'&&!OUTDOOR_ANS.includes(k.parking||'');
   // 1 전화
   const s1=`${stopBanner(c)}${step(1,'전화')}
-    <div class="meta">${esc(c.cars)}<br>${esc(c.products||c.ticket)} · 지난 세차 ${c.washes??'-'}회${c.sub_since?` · 구독 ${(()=>{const mo=Math.max(0,Math.round((Date.parse(kstToday())-Date.parse(c.sub_since))/(30.4*864e5)));return mo<1?'이번 달 시작':mo+'개월째';})()}`:''} · 지난 중단 ${pastStop(c).length}번 · 컴플레인 ${c.complaints??0}건<span class="note">(CS 시트 기준, 최대 7일 늦음)</span><br>${esc(c.building||'건물명 없음')} · 주차 ${esc(lotLabel(c.lot))}</div>
+    <div class="meta">${esc(c.cars)}<br>${esc(c.products||c.ticket)} · 지난 세차 ${c.washes??'-'}회${c.sub_since?` · 구독 ${(()=>{const mo=Math.max(0,Math.round((Date.parse(kstToday())-Date.parse(c.sub_since))/(30.4*864e5)));return mo<1?'이번 달 시작':mo+'개월째';})()}`:''} · 지난 중단 ${pastStop(c).length}번 · 컴플레인 ${c.complaints??0}건<span class="note">(CS 시트 기준, 최대 7일 늦음)</span><br>${esc(c.building||'건물명 없음')} · 주차 ${esc(lotLabel(c.lot))}${c.lot!=='확인 필요'?`<br>주소: ${esc(c.addr||'없음')} ${c.addr?`<a class="maplink" href="https://map.naver.com/p/search/${encodeURIComponent(c.addr)}" target="_blank" rel="noopener">네이버지도</a>`:''}<br>고객 주차 메모: ${esc(c.park_memo||'없음')}`:''}</div>
     ${addrSummary(c)}
     ${c.lot==='확인 필요'?`<div class="clue"><b>주차 유형 확인 필요</b> · 전화 전에 짐작해 보세요<ul>
       <li>주소: ${esc(c.addr||'없음')} ${c.addr?`<a class="maplink" href="https://map.naver.com/p/search/${encodeURIComponent(c.addr)}" target="_blank" rel="noopener">네이버지도</a>`:''}</li>
