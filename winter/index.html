@@ -366,7 +366,8 @@ function candBox(r){
   if(r.canceled){const wk=Date.parse(r.kst.slice(0,10)+'T00:00:00Z')+7*864e5;const dist=x=>Math.abs(Date.parse(x.date+'T00:00:00Z')-wk);
     sameL=[...cd.same].sort((a,b)=>dist(a)-dist(b)||a.date.localeCompare(b.date));otherL=[...cd.other].sort((a,b)=>dist(a)-dist(b)||a.date.localeCompare(b.date));}
   const chip=(x,did,name)=>taken.has(slotKey(x.date,x.hour)+'|'+(did||r.did||''))?'':`<button data-pick="${r.rid}" data-d="${x.date}" data-h="${x.hour}" data-did="${did||''}" data-name="${esc(name||'')}" aria-pressed="${pick(x.date,x.hour,did)}">${fmtDate(x.date)} ${sayH(x.hour)}${name?' · '+esc(name):''}</button>`;
-  const same=sameL.length?sameL.map(x=>chip(x)).join(''):'<span class="note">이 기간엔 지금 담당의 빈 시각이 없습니다. 아래 다른 담당을 보세요</span>';
+  const sameC=sameL.map(x=>chip(x)).filter(Boolean);
+  const same=sameC.length?sameC.slice(0,6).join('')+(sameC.length>6?`</div><details class="more"><summary>다른 시각 ${sameC.length-6}개 더</summary><div class="seg">${sameC.slice(6).join('')}</div></details><div class="seg">`:''):'<span class="note">이 기간엔 지금 담당의 빈 시각이 없습니다. 아래 다른 담당을 보세요</span>';
   const other=otherL.length?otherL.map(x=>chip(x,x.did,x.name)).join(''):'<span class="note">빈 시각이 없습니다</span>';
   const otherOpen=!cd.same.length||!!m.new_tech_id;
   return `<p class="lab">고객이 고른 시각을 누르면 ${r.canceled?'차비스에게 새 예약을 부탁합니다':'바로 옮겨집니다'} · 지금 담당(${esc(r.tech)}) · ${r.canceled?'1주 뒤에 가까운 날부터':'가까운 날부터'}</p><div class="seg">${same}</div>
