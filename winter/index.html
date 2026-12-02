@@ -236,6 +236,9 @@ function lotLabel(l){return l==='빈칸(기록상 야외)'?'정보 없음 · 테
 // 취소 회차의 주차 구분(실내 취소도 뜨므로 팀장이 거른다)
 const lotOf=r=>r.lot_raw==='OUTDOOR'?'야외':r.lot_raw==='INDOOR'?'실내':'빈칸'; // 결빙 표시 뒤에도 원래 주차 유형으로(버튼이 사라지지 않게)
 // 취소 회차에 팀장이 남긴 표시: freeze(결빙) / freeze_nomove(약속한 자리로 안 옮겨서 얼음)
+// 12/2: 세차일 전에 취소된 회사 사정 취소(팀장·운영이 비 예보 등으로 미리 취소)는 현장 중단이 아니다 → 결빙 표시·중단 경고·대안에서 뺀다
+const preCancel=r=>!!(r&&r.canceled&&r.canceled_kst&&r.canceled_kst.slice(0,10)<r.kst.slice(0,10));
+const preCancelRef=ref=>preCancel(D.reservations.find(x=>String(x.rid)===String(ref)));
 const markOf=r=>(D.addrEvents||[]).find(e=>(e.kind==='freeze'||e.kind==='freeze_nomove')&&String(e.ref)===String(r.rid));
 const freezeOf=r=>{const e=markOf(r);return !!e&&e.kind==='freeze';};
 const nomoveOf=r=>{const e=markOf(r);return !!e&&e.kind==='freeze_nomove';};
@@ -285,7 +288,7 @@ function flow(r){const m=moveOf(r.rid);
 function moveState(r){
   const m=moveOf(r.rid);const rk=reqKey(r);const ch=tgtChanged(m);
   if(r.canceled){if(r.rebook_rid)return ['ok','완료 · 다시 잡힘'];if(r.rebook_status==='CANCELED')return ['ok','다시 잡은 예약도 취소됨 · 새 줄에서'];if(callOf(r.user_id).result==='거절')return ['ok','고객 거절로 취소'];if(m.skip)return ['ok',/요청함$/.test(m.skip)?m.skip:'다시 안 잡음'];
-    {const ha=nomoveOf(r)?'':highAlt(D.customers.find(x=>+x.user_id===+r.user_id)||{});if(ha&&!m.target_hour)return ['need',`${ha} 요청 또는 ① 시각`];}
+    {const ha=nomoveOf(r)||preCancel(r)?'':highAlt(D.customers.find(x=>+x.user_id===+r.user_id)||{});if(ha&&!m.target_hour)return ['need',`${ha} 요청 또는 ① 시각`];}
     return flow(r);}
   if(rk&&r.kst.slice(0,13)===rk&&!ch)return ['ok','완료'];
   if(m.requested_at&&!ch&&m.req_from_kst&&r.kst!==m.req_from_kst)return m.skip==='확인함'?['ok','다르게 옮겨짐 · 확인함']:['need','부탁과 다르게 바뀜 · 고객에게 알리기'];
@@ -388,8 +391,8 @@ function moveCtl(r){
   const busy=asked(r);
   const defDate=r.canceled?(()=>{const d=new Date(Date.parse(r.kst.slice(0,10)+'T00:00:00Z')+7*864e5).toISOString().slice(0,10);return d<kstToday()?kstToday():d;})():r.kst.slice(0,10);
   const td=m.target_date||defDate;
-  const cc=D.customers.find(x=>+x.user_id===+r.user_id)||{};const ha=r.canceled&&!nomoveOf(r)?highAlt(cc):'';
-  const head=(r.canceled?`<p class="note">${r.canceled_kst?fmtKst(r.canceled_kst)+'에 ':''}회사 사정으로 취소된 회차(결빙·날씨 등). 세차권은 고객에게 돌아갔습니다. ${ha?`<b>${ha==='탁송'?'컨시어지':'SA급·고단가 상품'} → 첫 중단부터 ${altName(cc)}</b>. 고객이 동의하면 [${ha} 요청함]을 누르세요(희준님께 바로 알림이 가고 희준님이 잡습니다). 고객이 1주 뒤 낮을 원하면 아래에서 시각을 고릅니다.`:'1주 뒤 낮으로 잡아 둡니다. 그 주 월·수 판정에서 추움이 나오면 미리 연락해 따뜻한 날로 옮깁니다(따뜻하면 그대로).'}</p>
+  const cc=D.customers.find(x=>+x.user_id===+r.user_id)||{};const ha=r.canceled&&!nomoveOf(r)&&!preCancel(r)?highAlt(cc):'';
+  const head=(r.canceled?`<p class="note">${r.canceled_kst?fmtKst(r.canceled_kst)+'에 ':''}${preCancel(r)?'세차 전에 미리 취소된 회차(현장 중단 아님).':'회사 사정으로 취소된 회차(결빙·날씨 등).'} 세차권은 고객에게 돌아갔습니다. ${ha?`<b>${ha==='탁송'?'컨시어지':'SA급·고단가 상품'} → 첫 중단부터 ${altName(cc)}</b>. 고객이 동의하면 [${ha} 요청함]을 누르세요(희준님께 바로 알림이 가고 희준님이 잡습니다). 고객이 1주 뒤 낮을 원하면 아래에서 시각을 고릅니다.`:'1주 뒤 낮으로 잡아 둡니다. 그 주 월·수 판정에서 추움이 나오면 미리 연락해 따뜻한 날로 옮깁니다(따뜻하면 그대로).'}</p>
     <div class="seg">${ha?`<button data-skipv="${ha} 요청함" data-rid3="${r.rid}">${ha} 요청함</button>`:''}<button data-skipv="고객이 원하지 않음" data-rid3="${r.rid}">고객이 원하지 않음</button><button data-skip="${r.rid}">기타 이유로 안 잡음</button></div>`
     :needsMove(r)?'':`<p class="note">고객이 원해서 날씨 때문에 옮기는 예약입니다${!m.target_hour?` <button class="btn ghost sm" data-close="${r.rid}">안 옮김(그대로 방문)</button>`:''}</p>`);
   const who=false?`<p class="lab">담당을 바꿔도 된다고 하셨나요?</p><div class="seg"><button data-flexv="0" data-rid2="${r.rid}" aria-pressed="${!m.tech_flex}">아니요(지금 담당)</button><button data-flexv="1" data-rid2="${r.rid}" aria-pressed="${!!m.tech_flex}">네(같은 팀 누구든)</button></div>`
@@ -439,13 +442,14 @@ function scriptFor(c){
     L.push(DO('지하·실내 → "실내는 지금처럼 진행해요. 아주 추운 날엔 미리 연락드릴 수 있어요." → 2에서 ①주차 위치 "지하". 여기서 끝'));
     L.push(DO('지상·야외 → 2에서 ①주차 위치 "지상 야외"를 고르면 아래 3에 옮길 예약이 생깁니다. 이어서 아래 대본'));
     L.push(DO('기계식이면 "실내 타워형인가요, 밖에 있는 기계식인가요?" → ①주차 위치 "기계식(실내 타워)" 또는 "기계식(밖)"'));}
-  cx.forEach(r=>{const o=offer(r);const ha0=nomoveOf(r)?'':highAlt(c);
+  cx.forEach(r=>{const o=offer(r);const ha0=nomoveOf(r)||preCancel(r)?'':highAlt(c);
+    if(preCancel(r)){L.push(Q(`${sayK(r.kst)} 세차는 날씨 예보 때문에 미리 취소해 드렸어요. 세차권은 그대로 돌려드렸고요, ${o?o.text+(o.one?' 괜찮으세요?':' 중에 편하신 때로 다시 잡아 드릴게요.'):sugCount(r)===0?'다른 날 낮 시간으로 다시 잡아 드릴게요.':blank}`));return;}
     if(nomoveOf(r)){const i=evInfo((markOf(r)||{}).info);L.push(Q(`${sayK(r.kst)} 세차는 차가 ${i.promised||'말씀하신 자리'}에 없어서 물이 얼어 진행하지 못했어요. 세차권은 ${nomoveCount(c.user_id)>=2?'이번엔 사용 처리돼요. 지난번에도 같은 일이 있었거든요.':'그대로 돌려드렸고요,'} 다음 세차 전날 꼭 ${i.promised||'그 자리'}로 옮겨 주시면 저희가 최대한 해 드릴게요. ${o?o.text+(o.one?' 괜찮으세요?':' 중에 편하신 때 있으세요?'):''}`)+DO('미이동은 대안으로 바꾸지 않고 1주 뒤 낮으로 다시. 세울 자리를 메모에'));return;}
     if(ha0==='탁송')L.push(Q(`${sayK(r.kst)} 세차는 그날 날씨 때문에 진행하지 못해서 죄송해요. 세차권은 그대로 돌려드렸고요, 다음 세차는 저희가 차를 옮겨서 실내 매장에서 해 드리려고 해요. 비용은 저희가 부담해요. 괜찮으실까요?`)+DO('동의하면 3에서 [탁송 요청함]. 원하지 않고 1주 뒤 낮을 원하면 3의 빈 시각에서'));
     else if(ha0==='세차장')L.push(Q(`${sayK(r.kst)} 세차는 그날 날씨 때문에 진행하지 못해서 죄송해요. 세차권은 그대로 돌려드렸고요, 다음 세차는 저희가 실내 세차장을 잡아 둘 테니 편하실 때 직접 오셔서 기다려 주실 수 있을까요? 비용은 저희가 부담해요.`)+DO('동의하면 3에서 [세차장 요청함]. 원하지 않고 1주 뒤 낮을 원하면 3의 빈 시각에서'));
     else L.push(Q(`${sayK(r.kst)} 세차는 그날 날씨 때문에 진행하지 못해서 죄송해요. 세차권은 그대로 돌려드렸고요, ${o?o.text+(o.one?' 괜찮으세요?':' 중에 편하신 때로 다시 잡아 드릴게요.'):sugCount(r)===0?'다음 주 낮 시간으로 다시 잡아 드릴게요.':blank} 그 주에 많이 추우면 미리 연락드려 따뜻한 날로 옮겨 드릴게요.`));});
   const ha=highAlt(c);
-  if(cx.length)L.push(DO('취소 이유는 #caramel_실시간 알림을 보고 말합니다. 결빙이면 "차 표면에 물이 얼어서 닦으면 흠집이 생길 수 있어서요"'));
+  if(cx.some(r=>!preCancel(r)))L.push(DO('취소 이유는 #caramel_실시간 알림을 보고 말합니다. 결빙이면 "차 표면에 물이 얼어서 닦으면 흠집이 생길 수 있어서요"'));
   const nm=mv.filter(needsMove),fc=mv.filter(r=>!needsMove(r));
   const bad=rs.filter(r=>fcBad(r)&&!inPanel(r));const ps=pastFreeze(c);
   const firstCall=k.result!=='통화함';
@@ -505,14 +509,14 @@ function photoBox(c){const aids=[...new Set(resvOf(c.user_id).map(r=>+r.aid).fil
       <div class="thumbs">${imgs}</div>${aids.length===1&&!callOf(c.user_id).parking&&p.lot!=='모름'?`<div class="row"><button class="btn ghost sm" data-photolot="${esc(p.lot)}" data-uid="${c.user_id}">사진이 맞으면: 주차 위치 '${esc(p.lot)}'로 저장</button></div>`:''}</div>`;}).join('');}
 function addrSummary(c){const aids=new Set(resvOf(c.user_id).map(r=>+r.aid).filter(Boolean));const ev=(D.addrEvents||[]).filter(e=>aids.has(+e.aid));if(!ev.length)return '';
   const pk=ev.filter(e=>e.kind==='parking').sort((a,b)=>String(b.at).localeCompare(String(a.at)))[0];
-  const nC=new Set(ev.filter(e=>e.kind==='cancel').map(e=>e.ref)).size,nS=ev.filter(e=>e.kind==='stop').length;
+  const nC=new Set(ev.filter(e=>e.kind==='cancel'&&!preCancelRef(e.ref)).map(e=>e.ref)).size,nS=ev.filter(e=>e.kind==='stop').length;
   const parts=[];if(pk)parts.push(`주차 ${esc(pk.info)} (${esc(pk.by_name||'')} ${kdt(pk.at)} 확인)`);if(nC)parts.push(`회사 사정 취소 ${nC}회`);if(nS)parts.push(`중단 기록 ${nS}번`);
   const two=nC+nS>=1?`<br><b>이 주소는 중단한 적 있음 → 비슷한 날씨면 처음부터 대안으로 잡습니다</b>`:'';
   return `<div class="addr">이 주소 기록: ${parts.join(' · ')}${two}</div>`;}
 // 같은 주소의 지난 중단(지금 다시 잡는 중인 취소는 '지난번'이 아니라 빼고 본다)
 function pastStop(c){const aids=new Set(resvOf(c.user_id).map(r=>+r.aid).filter(Boolean));
   const cur=new Set(resvOf(c.user_id).filter(r=>r.canceled&&!isDone(r)).map(r=>String(r.rid)));
-  return (D.addrEvents||[]).filter(e=>aids.has(+e.aid)&&(e.kind==='cancel'||e.kind==='stop')&&!(e.kind==='cancel'&&cur.has(String(e.ref))));}
+  return (D.addrEvents||[]).filter(e=>aids.has(+e.aid)&&(e.kind==='cancel'||e.kind==='stop')&&!(e.kind==='cancel'&&(cur.has(String(e.ref))||preCancelRef(e.ref))));}
 // 대안을 검토할 중단 = 지난 중단 중 '미이동'이 아닌 것(옮기면 되는 주소는 대안으로 바꾸지 않음)
 const pastFreeze=c=>pastStop(c).filter(e=>!(e.kind==='cancel'&&(D.addrEvents||[]).some(x=>x.kind==='freeze_nomove'&&String(x.ref)===String(e.ref))));
 // 카드 맨 위(11/27 오후): 같은 주소에서 지난번에 멈춘 날 + 이번에 먼저 검토할 대안
@@ -530,7 +534,7 @@ function stopBanner(c){
   const find=last.e.kind==='cancel'&&last.d.length>10?` · <a class="slk" href="https://trydrive.slack.com/archives/C08GH90S9K9" target="_blank" rel="noopener">#caramel_실시간</a>에서 "${esc(last.d)}" 검색`:'';
   return `<div class="addr warn"><b>지난번 중단 ${fmtDate(last.d.slice(0,10))}</b> · ${why}${n>1?` · 이 주소 ${n}번째`:''} — 대안 검토: <b>${alt}</b>${find}</div>`;}
 // 실내·빈칸 주소의 회사 사정 취소: 결빙이었는지 팀장이 표시(통화 전에도). 누르면 그 주소는 '실내지만 얼 위험'
-const freezeBox=r=>{const e=markOf(r);const i=e?evInfo(e.info):{};
+const freezeBox=r=>{if(preCancel(r))return `<p class="note"><b>세차 전 미리 취소된 ${fmtKst(r.kst)}</b>(${fmtKst(r.canceled_kst)} 취소 · 현장 중단 아님). 세차권은 고객에게 돌아갔습니다. 고객과 다시 잡을 시각을 아래에서 고릅니다.</p>`;const e=markOf(r);const i=e?evInfo(e.info):{};
   const st=e?(e.kind==='freeze'?`결빙 표시함: ${esc(i.spot||'자리 미기록')}, ${esc(i.frozen||'언 곳 미기록')}`:`결빙-미이동 표시함: ${esc(i.promised||'약속 자리 미기록')}로 옮기기로 했는데 안 옮김`):'';
   const n2=nomoveOf(r)&&nomoveCount(r.user_id)>=2?`<br><b class="bad">같은 고객 ${nomoveCount(r.user_id)}번째 미이동 → 이번 회차는 세차권 사용 처리</b>`:'';
   return `<p class="note"><b>취소된 ${fmtKst(r.kst)}</b>(${lotOf(r)==='실내'?'실내 주차장':lotOf(r)==='야외'?'야외':'주차 유형 빈칸'}): #caramel_실시간 상세를 보고 고릅니다.
