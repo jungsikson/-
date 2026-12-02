@@ -139,7 +139,7 @@ async function enter(){
 }
 
 const FINAL=['keep','other_day','refuse','cancel'];
-const isDone=(it)=>!!it.moved||it.logs.some((l)=>FINAL.includes(l.kind));
+const isDone=(it)=>!!it.moved||!!it.sameTime||it.logs.some((l)=>FINAL.includes(l.kind));
 function render(){
   const its=DATA.items;
   $('title').textContent=DATA.me.isAdmin?'전화영업 전체 고객':`${DATA.me.name}님 전화할 고객`;
@@ -165,6 +165,7 @@ function card(it){
     ${(it.otherResv||[]).length?`<span>이 고객 다른 예약: ${it.otherResv.map((k)=>`${dayLabel(k.slice(0,10))} ${k.slice(11)}`).join(', ')}</span>`:''}</div>`;
   const hist=it.logs.length?`<ul class="hist">${it.logs.map((l)=>`<li>${esc(String(l.at).slice(5,16).replace('T',' '))} ${esc(l.by||'')} · ${l.kind==='move'?(l.ok?`<span class="ok">옮김 ${esc(l.newKst)} ${esc(l.to)}님</span>`:`<span class="bad">옮기기 실패</span> ${esc(l.message||'')}`):esc(l.label)}${l.memo?` · ${esc(l.memo)}`:''}</li>`).join('')}</ul>`:'';
   if(it.moved) return `<article class="card done">${head}<p class="ok">${dayLabel(it.moved.kst.slice(0,10))} ${it.moved.kst.slice(11)} ${esc(it.moved.to)}님으로 옮겼습니다</p>${hist}</article>`;
+  if(it.sameTime) return `<article class="card done">${head}<p class="ok">전화 안 하셔도 됩니다. 운영팀이 같은 시각 ${esc(it.sameTime.toName)}님으로 옮깁니다.</p></article>`;
   const opts=it.options.length?`<p class="lab">옮길 수 있는 시각 (같은 팀 빈자리)</p><div class="opts">${it.options.map((o)=>`${optBtn(it,o,u)}`).join('')}</div>`
     :`<p class="none">같은 팀에 빈 시각이 없습니다. 아래 결과만 남겨 주세요.</p>`;
   const pick=[...it.options,...(u.days||[])].find((o)=>key(o)===u.pick);
