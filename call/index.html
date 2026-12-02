@@ -140,7 +140,7 @@ async function enter(){
 }
 
 const FINAL=['keep','other_day','refuse','cancel'];
-const isDone=(it)=>!!it.moved||!!it.sameTime||!!it.opsMoved||(it.logs.some((l)=>l.kind==='indoor'&&l.ok)&&it.currentId!==it.owner)||it.logs.some((l)=>FINAL.includes(l.kind));
+const isDone=(it)=>it.logs.some((l)=>l.kind==='handoff')||!!it.moved||!!it.sameTime||!!it.opsMoved||(it.logs.some((l)=>l.kind==='indoor'&&l.ok)&&it.currentId!==it.owner)||it.logs.some((l)=>FINAL.includes(l.kind));
 function render(){
   const its=DATA.items;
   $('title').textContent=DATA.me.isAdmin?'전화영업 전체 고객':`${DATA.me.name}님 전화할 고객`;
@@ -165,10 +165,12 @@ function card(it){
     <a class="tel" href="tel:${esc(it.phone.replace(/-/g,''))}">${esc(it.phone)}</a>
     <span>${esc(it.bld||it.addr)}</span><span>${esc(it.cars)}</span><span>${esc(it.products)}</span>
     ${(it.otherResv||[]).length?`<span>이 고객 다른 예약: ${it.otherResv.map((k)=>`${dayLabel(k.slice(0,10))} ${k.slice(11)}`).join(', ')}</span>`:''}</div>`;
-  const shown=it.logs.filter((l)=>!['assign','auto_notice','offer'].includes(l.kind));
+  const shown=it.logs.filter((l)=>!['assign','auto_notice','offer','handoff'].includes(l.kind));
   const hist=shown.length?`<ul class="hist">${shown.map((l)=>`<li>${esc(String(l.at).slice(5,16).replace('T',' '))} ${esc(l.by||'')} · ${l.kind==='move'?(l.ok?`<span class="ok">옮김 ${esc(l.newKst)} ${esc(l.to)}님</span>`:`<span class="bad">옮기기 실패</span> ${esc(l.message||'')}`):esc(l.label)}${l.memo?` · ${esc(l.memo)}`:''}</li>`).join('')}</ul>`:'';
   if(it.moved) return `<article class="card done">${head}<p class="ok">${dayLabel(it.moved.kst.slice(0,10))} ${it.moved.kst.slice(11)} ${esc(it.moved.to)}님으로 옮겼습니다</p>${hist}</article>`;
   if(it.logs.some((l)=>l.kind==='indoor'&&l.ok)&&it.currentId!==it.owner) return `<article class="card done">${head}<p class="ok">실내 주차로 저장했습니다. 지금 시간 그대로 ${esc(it.current)}님이 갑니다.</p></article>`;
+  const ho=it.logs.filter((l)=>l.kind==='handoff').slice(-1)[0];
+  if(ho) return `<article class="card done">${head}<p class="ok">운영팀과 따로 정리 중인 고객입니다. ${esc(ho.memo||'')}</p></article>`;
   if(it.opsMoved) return `<article class="card done">${head}<p class="ok">운영팀이 옮겼습니다. 지금 담당 ${esc(it.opsMoved)}님, 전화 안 하셔도 됩니다.</p></article>`;
   if(it.sameTime) return `<article class="card done">${head}<p class="ok">전화 안 하셔도 됩니다. 운영팀이 같은 시각 ${esc(it.sameTime.toName)}님으로 옮깁니다.</p></article>`;
   const opts=it.options.length?`<p class="lab">같은 날 가능한 시간${it.options.some((o)=>o.offer)?' (추천은 운영팀이 동선 보고 고른 칸, 위에서부터 권해 주세요)':' (고객 예약 화면과 같음)'}</p><div class="opts">${it.options.map((o)=>`${optBtn(it,o,u)}`).join('')}</div>`
