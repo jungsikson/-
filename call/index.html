@@ -168,8 +168,8 @@ function card(it){
   if(it.moved) return `<article class="card done">${head}<p class="ok">${dayLabel(it.moved.kst.slice(0,10))} ${it.moved.kst.slice(11)} ${esc(it.moved.to)}님으로 옮겼습니다</p>${hist}</article>`;
   if(it.opsMoved) return `<article class="card done">${head}<p class="ok">운영팀이 옮겼습니다. 지금 담당 ${esc(it.opsMoved)}님, 전화 안 하셔도 됩니다.</p></article>`;
   if(it.sameTime) return `<article class="card done">${head}<p class="ok">전화 안 하셔도 됩니다. 운영팀이 같은 시각 ${esc(it.sameTime.toName)}님으로 옮깁니다.</p></article>`;
-  const opts=it.options.length?`<p class="lab">옮길 수 있는 시각 (같은 팀 빈자리)</p><div class="opts">${it.options.map((o)=>`${optBtn(it,o,u)}`).join('')}</div>`
-    :`<p class="none">같은 팀에 빈 시각이 없습니다. 아래 결과만 남겨 주세요.</p>`;
+  const opts=it.options.length?`<p class="lab">같은 날 가능한 시간 (고객 예약 화면과 같음)</p><div class="opts">${it.options.map((o)=>`${optBtn(it,o,u)}`).join('')}</div>`
+    :`<p class="none">같은 날 가능한 시간이 없습니다. [다른 날 보기]에서 골라 주세요.</p>`;
   const pick=[...it.options,...(u.days||[])].find((o)=>key(o)===u.pick);
   const same=pick&&pick.day===it.day&&pick.hour===it.hour;
   const conf=pick?`<div class="confirm"><p>${same?`시각은 ${hh(it.hour)} 그대로, ${esc(pick.toName)}님이 갑니다.`:`${dayLabel(it.day)} ${hh(it.hour)} → <b>${dayLabel(pick.day)} ${hh(pick.hour)}</b>, ${esc(pick.toName)}님${pick.owner?'(원래 담당)':''}이 갑니다.`} 고객님이 동의하셨나요?</p>
