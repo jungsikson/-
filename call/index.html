@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>전화영업 예약 조정</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
+<style>
+:root{--bg:#FFFFFF;--surface:#F5F7FA;--line:#EBEDF0;--ink:#2F3238;--ink2:#5B5F66;--meta:#797E85;--accent:#FE5B1B;--accent-soft:#FFE9DF;
+--good:#1B8A4B;--good-soft:#E6F4EC;--warn:#C76A00;--warn-soft:#FBF0E0;--bad:#C0392B;
+--font:"Pretendard","Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;color-scheme:light}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:16px;line-height:1.5;word-break:keep-all;overflow-wrap:anywhere;-webkit-text-size-adjust:100%;
+ padding:env(safe-area-inset-top,0px) max(16px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 48px) max(16px,env(safe-area-inset-left,0px))}
+.wrap{max-width:640px;margin:0 auto}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+button:focus-visible,textarea:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+[hidden]{display:none!important}
+.gate{padding-top:20vh;display:flex;flex-direction:column;gap:16px}
+.gate h1{font-size:24px;margin:0}
+.gate p{color:var(--ink2);margin:0}
+.err{color:var(--bad);font-size:14px}
+.btn{border:0;border-radius:10px;padding:12px 16px;background:var(--ink);color:#fff;font-weight:600;font-size:16px;min-height:48px}
+.btn.go{background:var(--accent)}
+.btn.ghost{background:var(--bg);color:var(--ink);border:1px solid var(--line)}
+.btn:disabled{opacity:.5}
+header.top{position:sticky;top:0;background:var(--bg);z-index:5;padding:14px 0 8px}
+.who{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.who h1{font-size:20px;margin:0}
+.who button{border:0;background:none;color:var(--meta);font-size:13px;padding:4px;min-height:40px}
+.prog{display:flex;gap:16px;margin-top:4px;font-size:14px;color:var(--ink2);font-variant-numeric:tabular-nums}
+.prog b{color:var(--ink);font-size:16px}
+details.guide{background:var(--surface);border-radius:12px;padding:4px 14px;margin:8px 0 4px}
+details.guide summary{font-weight:600;min-height:48px;display:flex;align-items:center;cursor:pointer;list-style:none}
+details.guide summary::-webkit-details-marker{display:none}
+details.guide summary::after{content:'펼치기';margin-left:auto;font-weight:400;font-size:13px;color:var(--meta)}
+details.guide[open] summary::after{content:'접기'}
+.say{font-size:16px;margin:0 0 12px;padding-left:12px;border-left:3px solid var(--accent)}
+.sc{display:flex;flex-direction:column;gap:10px;margin:0 0 14px;padding:0;list-style:none}
+.sc li{display:flex;flex-direction:column;gap:2px}
+.sc b{font-size:15px}
+.sc span{font-size:14px;color:var(--ink2)}
+h2.day{font-size:16px;margin:22px 0 8px}
+.list{display:flex;flex-direction:column;gap:12px}
+.card{background:var(--surface);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.card.done{background:var(--good-soft)}
+.chead{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.chead b{font-size:18px}
+.chead .t{font-size:16px;font-weight:700;font-variant-numeric:tabular-nums}
+.meta{font-size:14px;color:var(--ink2);display:flex;flex-direction:column;gap:2px}
+.tel{display:inline-flex;align-items:center;min-height:44px;font-size:17px;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+.lab{font-size:14px;color:var(--ink2);margin:2px 0 0}
+.opts{display:flex;flex-direction:column;gap:6px}
+.opt{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;text-align:left;border-radius:10px;padding:10px 12px;min-height:52px;background:var(--bg);border:1px solid var(--line)}
+.opt .h{font-weight:700;font-size:17px;font-variant-numeric:tabular-nums}
+.opt .n{font-size:14px;color:var(--ink2)}
+.opt[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
+.confirm{display:flex;flex-direction:column;gap:8px;background:var(--bg);border-radius:10px;padding:12px}
+.confirm p{margin:0;font-size:15px}
+.none{font-size:14px;color:var(--warn);margin:0}
+.res{display:flex;flex-wrap:wrap;gap:6px}
+.res button{border-radius:999px;padding:8px 12px;min-height:40px;font-size:14px;background:var(--bg);color:var(--ink);border:1px solid var(--line)}
+.res button[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+textarea{width:100%;min-height:64px;border-radius:10px;padding:10px;background:var(--bg);border:1px solid var(--line);font-size:16px}
+.hist{font-size:13px;color:var(--ink2);margin:0;padding:0;list-style:none}
+.ok{color:var(--good);font-weight:600}
+.bad{color:var(--bad);font-weight:600}
+.empty{color:var(--ink2);padding:24px 0}
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:10px;padding:12px 16px;font-size:15px;max-width:90vw;z-index:9}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <section class="gate" id="gate">
+    <h1>전화영업 예약 조정</h1>
+    <p>회사 구글 계정으로 로그인하면 내 예약 고객 목록이 나옵니다.</p>
+    <button class="btn" id="login">구글 계정으로 로그인</button>
+    <p class="err" id="gerr" hidden></p>
+  </section>
+
+  <main id="app" hidden>
+    <header class="top">
+      <div class="who"><h1 id="title">전화할 고객</h1><button id="logout">로그아웃</button></div>
+      <div class="prog"><span>남은 전화 <b id="left">0</b></span><span>끝남 <b id="doneN">0</b></span></div>
+    </header>
+
+    <details class="guide" id="guide">
+      <summary>통화 순서와 상황별 대응</summary>
+      <p class="say">“안녕하세요, 카라멜 세차입니다. 예약하신 날 담당 테크니션이 회사 업무로 빠지게 돼서, 같은 날 다른 시간으로 옮겨도 괜찮으실지 여쭤보려고 연락드렸습니다.”</p>
+      <ul class="sc">
+        <li><b>바꾼 시간이 괜찮다고 하시면</b><span>다른 테크니션이 간다는 것까지 말씀드리고, 아래에서 그 시각을 눌러 옮깁니다. 고객님께 문자는 따로 가지 않습니다.</span></li>
+        <li><b>원래 시간이 꼭 필요하시면</b><span>“원래 시간 그대로 다른 테크니션이 가도록 맞춰 드리겠습니다”라고 하고 [원래 시각 꼭 필요]를 누릅니다.</span></li>
+        <li><b>다른 날로 바꾸고 싶어 하시면</b><span>원하시는 날짜와 시간을 받아 메모에 적고 [다른 날 원함]을 누릅니다. 운영팀이 맞춰서 다시 연락드립니다.</span></li>
+        <li><b>원래 담당이 아니면 싫다고 하시면</b><span>그대로 두겠다고 말씀드리고 [담당 바뀌는 것 거절]을 누릅니다.</span></li>
+        <li><b>취소하고 싶다고 하시면</b><span>직접 취소하지 말고 [취소 문의]를 누릅니다. 운영팀이 처리합니다.</span></li>
+        <li><b>전화를 안 받으시면</b><span>문자는 보내지 말고 1시간 뒤 다시 겁니다. 오후 5시까지 안 되면 [연락 안 됨]을 누릅니다. 원래 시간 그대로 둡니다.</span></li>
+      </ul>
+    </details>
+
+    <div id="list"></div>
+  </main>
+</div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+const API='https://tzxsjwkahzosmvmvpxxc.supabase.co/functions/v1/sales-call';
+const SB=window.supabase.createClient('https://tzxsjwkahzosmvmvpxxc.supabase.co','sb_publishable_fmSMAvC9DqvA9EG41fC2HA_Qb_SpMOJ',{auth:{flowType:'pkce',detectSessionInUrl:true,persistSession:true,autoRefreshToken:true}});
+const $=(id)=>document.getElementById(id);
+const esc=(s)=>String(s??'').replace(/[&<>"']/g,(c)=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const WD='일월화수목금토';
+const dayLabel=(d)=>{const [y,m,dd]=d.split('-').map(Number);return `${m}/${dd}(${WD[new Date(Date.UTC(y,m-1,dd)).getUTCDay()]})`;};
+const hh=(h)=>String(h).padStart(2,'0')+':00';
+let DATA=null; const UI={}; // rid → {pick, kind, memo}
+
+async function token(){const {data}=await SB.auth.getSession();return data.session?.access_token||'';}
+async function api(action,extra={}){
+  const r=await fetch(API,{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+await token()},body:JSON.stringify({action,...extra})});
+  const j=await r.json().catch(()=>({error:'응답을 읽지 못했습니다'}));
+  if(!r.ok&&j.error)throw new Error(j.error);
+  return j;
+}
+function toast(t){const e=$('toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,3500);}
+function showGate(msg){$('app').hidden=true;$('gate').hidden=false;$('gerr').hidden=!msg;$('gerr').textContent=msg||'';}
+
+$('login').onclick=()=>SB.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname,queryParams:{hd:'thetrive.com',prompt:'select_account'}}});
+$('logout').onclick=async()=>{await SB.auth.signOut();showGate();};
+
+async function enter(){
+  $('gate').hidden=true;$('app').hidden=false;
+  try{DATA=await api('load');render();}
+  catch(e){showGate(e.message);}
+}
+
+const isDone=(it)=>!!it.moved||it.logs.some((l)=>l.kind!=='memo'&&l.kind!=='move');
+function render(){
+  const its=DATA.items;
+  $('title').textContent=DATA.me.isAdmin?'전화영업 전체 고객':`${DATA.me.name}님 전화할 고객`;
+  $('left').textContent=its.filter((x)=>!isDone(x)).length;
+  $('doneN').textContent=its.filter(isDone).length;
+  if(!its.length){$('list').innerHTML='<p class="empty">전화할 예약이 없습니다.</p>';return;}
+  const days=[...new Set(its.map((x)=>x.day))];
+  $('list').innerHTML=days.map((d)=>`<h2 class="day">${dayLabel(d)} 예약</h2><div class="list">${its.filter((x)=>x.day===d).sort((a,b)=>isDone(a)-isDone(b)||a.kst.localeCompare(b.kst)).map(card).join('')}</div>`).join('');
+}
+
+function card(it){
+  const u=UI[it.rid]||(UI[it.rid]={pick:null,kind:null,memo:''});
+  const last=it.logs.filter((l)=>l.kind!=='memo').slice(-1)[0];
+  const head=`<div class="chead"><b>${esc(it.customer)} 고객님</b><span class="t">${dayLabel(it.day)} ${it.kst.slice(11)}</span></div>
+   <div class="meta">${DATA.me.isAdmin?`<span>전화: ${esc(it.ownerName)}</span>`:''}
+    <a class="tel" href="tel:${esc(it.phone.replace(/-/g,''))}">${esc(it.phone)}</a>
+    <span>${esc(it.bld||it.addr)}</span><span>${esc(it.cars)}</span><span>${esc(it.products)}</span></div>`;
+  const hist=it.logs.length?`<ul class="hist">${it.logs.map((l)=>`<li>${esc(String(l.at).slice(5,16).replace('T',' '))} ${esc(l.by||'')} · ${l.kind==='move'?(l.ok?`<span class="ok">옮김 ${esc(l.newKst)} ${esc(l.to)}님</span>`:`<span class="bad">옮기기 실패</span> ${esc(l.message||'')}`):esc(l.label)}${l.memo?` · ${esc(l.memo)}`:''}</li>`).join('')}</ul>`:'';
+  if(it.moved) return `<article class="card done">${head}<p class="ok">${dayLabel(it.moved.kst.slice(0,10))} ${it.moved.kst.slice(11)} ${esc(it.moved.to)}님으로 옮겼습니다</p>${hist}</article>`;
+  const opts=it.options.length?`<p class="lab">옮길 수 있는 시각 (같은 팀 빈자리)</p><div class="opts">${it.options.map((o)=>`<button class="opt" data-rid="${it.rid}" data-h="${o.hour}" aria-pressed="${u.pick===o.hour}"><span class="h">${o.hour===it.hour?'시각 그대로':hh(o.hour)}</span><span class="n">${esc(o.toName)}님이 감</span></button>`).join('')}</div>`
+    :`<p class="none">같은 팀에 빈 시각이 없습니다. 아래 결과만 남겨 주세요.</p>`;
+  const pick=it.options.find((o)=>o.hour===u.pick);
+  const conf=pick?`<div class="confirm"><p>${pick.hour===it.hour?`시각은 ${hh(it.hour)} 그대로, ${esc(pick.toName)}님이 갑니다.`:`${hh(it.hour)} → <b>${hh(pick.hour)}</b>, ${esc(pick.toName)}님이 갑니다.`} 고객님이 동의하셨나요?</p>
+     <button class="btn go" data-move="${it.rid}">동의받음 · 이 시각으로 옮기기</button></div>`:'';
+  const kinds=[['keep','원래 시각 꼭 필요'],['other_day','다른 날 원함'],['refuse','담당 바뀌는 것 거절'],['cancel','취소 문의'],['noanswer','연락 안 됨']];
+  const res=`<p class="lab">못 옮겼을 때 결과</p><div class="res">${kinds.map(([k,t])=>`<button data-kind="${k}" data-rid="${it.rid}" aria-pressed="${u.kind===k}">${t}</button>`).join('')}</div>
+    ${u.kind?`<textarea data-memo="${it.rid}" placeholder="메모 (원하시는 날짜·시간, 통화 내용)">${esc(u.memo)}</textarea><button class="btn" data-save="${it.rid}">결과 저장</button>`:''}`;
+  const status=last&&last.kind!=='move'?`<p class="lab">기록됨: ${esc(last.label)}</p>`:'';
+  return `<article class="card${isDone(it)?' done':''}">${head}${status}${opts}${conf}${res}${hist}</article>`;
+}
+
+$('list').addEventListener('click',async(e)=>{
+  const b=e.target.closest('button');if(!b)return;
+  const rid=Number(b.dataset.rid||b.dataset.move||b.dataset.save);const u=UI[rid];
+  if(b.classList.contains('opt')){u.pick=u.pick===Number(b.dataset.h)?null:Number(b.dataset.h);render();return;}
+  if(b.dataset.kind){u.kind=u.kind===b.dataset.kind?null:b.dataset.kind;render();return;}
+  const it=DATA.items.find((x)=>x.rid===rid);
+  if(b.dataset.move){
+    const o=it.options.find((x)=>x.hour===u.pick);if(!o)return;
+    b.disabled=true;b.textContent='옮기는 중…';
+    try{const r=await api('move',{rid,hour:o.hour,to:o.to});toast(r.message||'');}catch(err){toast(err.message);}
+    u.pick=null;DATA=await api('load').catch(()=>DATA);render();return;
+  }
+  if(b.dataset.save){
+    b.disabled=true;
+    try{const r=await api('record',{rid,kind:u.kind,memo:u.memo});toast(r.message||'');if(r.ok){u.kind=null;u.memo='';}}catch(err){toast(err.message);}
+    DATA=await api('load').catch(()=>DATA);render();
+  }
+});
+$('list').addEventListener('input',(e)=>{const t=e.target;if(t.dataset.memo)UI[Number(t.dataset.memo)].memo=t.value;});
+
+SB.auth.onAuthStateChange((ev,s)=>{const u=s?.user;if(u&&/@thetrive\.com$/i.test(u.email||''))enter();else if(u){SB.auth.signOut();showGate(`${u.email}은 회사 계정이 아닙니다`);}else if(ev==='SIGNED_OUT')showGate();});
+(async()=>{const {data}=await SB.auth.getSession();const u=data.session?.user;if(u&&/@thetrive\.com$/i.test(u.email||''))enter();else if(!u)showGate();})();
+</script>
+</body>
+</html>
