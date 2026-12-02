@@ -171,7 +171,7 @@ function card(it){
   if(it.logs.some((l)=>l.kind==='indoor'&&l.ok)&&it.currentId!==it.owner) return `<article class="card done">${head}<p class="ok">실내 주차로 저장했습니다. 지금 시간 그대로 ${esc(it.current)}님이 갑니다.</p></article>`;
   if(it.opsMoved) return `<article class="card done">${head}<p class="ok">운영팀이 옮겼습니다. 지금 담당 ${esc(it.opsMoved)}님, 전화 안 하셔도 됩니다.</p></article>`;
   if(it.sameTime) return `<article class="card done">${head}<p class="ok">전화 안 하셔도 됩니다. 운영팀이 같은 시각 ${esc(it.sameTime.toName)}님으로 옮깁니다.</p></article>`;
-  const opts=it.options.length?`<p class="lab">같은 날 가능한 시간 (고객 예약 화면과 같음)</p><div class="opts">${it.options.map((o)=>`${optBtn(it,o,u)}`).join('')}</div>`
+  const opts=it.options.length?`<p class="lab">같은 날 가능한 시간${it.options.some((o)=>o.offer)?' (추천은 운영팀이 동선 보고 고른 칸, 위에서부터 권해 주세요)':' (고객 예약 화면과 같음)'}</p><div class="opts">${it.options.map((o)=>`${optBtn(it,o,u)}`).join('')}</div>`
     :`<p class="none">같은 날 가능한 시간이 없습니다. [다른 날 보기]에서 골라 주세요.</p>`;
   const pick=[...it.options,...(u.days||[])].find((o)=>key(o)===u.pick);
   const same=pick&&pick.day===it.day&&pick.hour===it.hour;
