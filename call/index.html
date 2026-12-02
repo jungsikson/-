@@ -143,12 +143,14 @@ const FINAL=['keep','other_day','refuse','cancel'];
 const isDone=(it)=>!!it.stays||it.logs.some((l)=>l.kind==='handoff')||!!it.moved||!!it.sameTime||!!it.opsMoved||(it.logs.some((l)=>l.kind==='indoor'&&l.ok)&&it.currentId!==it.owner)||it.logs.some((l)=>FINAL.includes(l.kind));
 function render(){
   const its=DATA.items;
-  $('title').textContent=DATA.me.isAdmin?'전화영업 전체 고객':`${DATA.me.name}님 전화할 고객`;
+  $('title').textContent=DATA.me.isAdmin?'전화영업 전화할 고객':`${DATA.me.name}님 전화할 고객`;
   $('left').textContent=its.filter((x)=>!isDone(x)).length;
   $('doneN').textContent=its.filter(isDone).length;
-  if(!its.length){$('list').innerHTML='<p class="empty">전화할 예약이 없습니다.</p>';return;}
-  const days=[...new Set(its.map((x)=>x.day))];
-  $('list').innerHTML=days.map((d)=>`<h2 class="day">${dayLabel(d)} 예약</h2><div class="list">${its.filter((x)=>x.day===d).sort((a,b)=>isDone(a)-isDone(b)||a.kst.localeCompare(b.kst)).map(card).join('')}</div>`).join('');
+  // 전화할 일이 없는 고객(옮김·그대로 감·운영 정리)은 목록에서 뺀다(12/2 희준님 "전화할 게 없으면 고객이 있을 필요가 없잖아")
+  const todo=its.filter((x)=>!isDone(x));
+  if(!todo.length){$('list').innerHTML='<p class="empty">지금 전화할 고객이 없습니다.</p>';return;}
+  const days=[...new Set(todo.map((x)=>x.day))];
+  $('list').innerHTML=days.map((d)=>`<h2 class="day">${dayLabel(d)} 예약</h2><div class="list">${todo.filter((x)=>x.day===d).sort((a,b)=>a.kst.localeCompare(b.kst)).map(card).join('')}</div>`).join('');
 }
 
 const key=(o)=>o.day+' '+o.hour;
