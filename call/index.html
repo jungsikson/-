@@ -203,12 +203,13 @@ function card(it){
   if(ho) return `<article class="card done">${head}<p class="ok">운영팀과 따로 정리 중인 고객입니다. ${esc(ho.memo||'')}</p></article>`;
   if(it.opsMoved) return `<article class="card done">${head}<p class="ok">운영팀이 옮겼습니다. 지금 담당 ${esc(it.opsMoved)}님, 전화 안 하셔도 됩니다.</p></article>`;
   if(it.sameTime) return `<article class="card done">${head}<p class="ok">전화 안 하셔도 됩니다. 운영팀이 같은 시각 ${esc(it.sameTime.toName)}님으로 옮깁니다.</p></article>`;
-  const opts=it.options.length?`<p class="lab">같은 날 가능한 시간${it.options.some((o)=>o.offer)?' (추천은 운영팀이 동선 보고 고른 칸, 위에서부터 권해 주세요)':' (고객 예약 화면과 같음)'}</p><div class="opts">${it.options.map((o)=>`${optBtn(it,o,u)}`).join('')}</div>`
+  const opts=it.options.length?`<p class="lab">같은 날 가능한 시간${it.options.some((o)=>o.offer)?' (추천은 운영팀이 동선 보고 고른 칸, 위에서부터 권해 주세요)':it.options.some((o)=>o.subzone)?' (같은 날이라 평소 담당 구역 밖 팀원도 포함)':' (고객 예약 화면과 같음)'}</p><div class="opts">${it.options.map((o)=>`${optBtn(it,o,u)}`).join('')}</div>`
     :`<p class="none">같은 날 가능한 시간이 없습니다. [다른 날 보기]에서 골라 주세요.</p>`;
   const pick=[...it.options,...(u.days||[])].find((o)=>key(o)===u.pick);
   const same=pick&&pick.day===it.day&&pick.hour===it.hour;
   const conf=pick?`<div class="confirm"><p>${same?`시각은 ${hh(it.hour)} 그대로, ${esc(pick.toName)}님이 갑니다.`:`${dayLabel(it.day)} ${hh(it.hour)} → <b>${dayLabel(pick.day)} ${hh(pick.hour)}</b>, ${esc(pick.toName)}님${pick.owner?'(원래 담당)':''}이 갑니다.`} 고객님이 동의하셨나요?</p>
-     <button class="btn go" data-move="${it.rid}">동의받음 · 이 시간으로 옮기기</button></div>`:'';
+     <button class="btn go" data-move="${it.rid}">동의받음 · 이 시간으로 옮기기</button>
+     ${same?'':`<button class="btn" data-move="${it.rid}" data-wax="1">동의받음 · 옮기고 프리미엄 왁스 무료로 드리기</button>`}</div>`:'';
   const other=`<button class="btn ghost" data-days="${it.rid}">${u.open?'다른 날 접기':'다른 날 보기 (2주)'}</button>${u.open?(u.days?(u.days.length?`<div class="daysel">${[...new Set(u.days.map((o)=>o.day))].map((d)=>`<h4>${dayLabel(d)}</h4><div class="opts">${u.days.filter((o)=>o.day===d).map((o)=>optBtn(it,o,u,true)).join('')}</div>`).join('')}</div>`:'<p class="none">2주 안에 빈 시간이 없습니다. 원하시는 날을 메모에 적고 [다른 날 원함]을 눌러 주세요.</p>'):'<p class="lab">불러오는 중…</p>'):''}`;
   const kinds=[['keep','원래 시각 꼭 필요'],['other_day','다른 날 원함'],['refuse','담당 바뀌는 것 거절'],['cancel','취소 문의'],['noanswer','연락 안 됨']];
   const res=`<p class="lab">못 옮겼을 때 결과</p><div class="res">${kinds.map(([k,t])=>`<button data-kind="${k}" data-rid="${it.rid}" aria-pressed="${u.kind===k}">${t}</button>`).join('')}</div>
@@ -234,7 +235,8 @@ $('list').addEventListener('click',async(e)=>{
   if(b.dataset.move){
     const o=[...it.options,...(u.days||[])].find((x)=>key(x)===u.pick);if(!o)return;
     b.disabled=true;b.textContent='옮기는 중…';
-    try{const r=await api('move',{rid,day:o.day,hour:o.hour,to:o.to});toast(r.message||'');}catch(err){toast(err.message);}
+    try{const r=await api('move',{rid,day:o.day,hour:o.hour,to:o.to});toast(r.message||'');
+      if(r.ok&&b.dataset.wax){b.textContent='왁스 드리는 중…';const w=await api('wax',{rid});toast((r.message||'')+' · '+(w.message||''));}}catch(err){toast(err.message);}
     u.pick=null;u.days=null;u.open=false;DATA=await api('load').catch(()=>DATA);render();return;
   }
   if(b.dataset.indoor){
