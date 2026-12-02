@@ -190,7 +190,8 @@ function card(it){
   const head=`<div class="chead"><b>${esc(it.customer)} 고객님</b><span class="t">${dayLabel(it.day)} ${it.kst.slice(11)}</span></div>
    <p class="lab" style="margin:0">지금 담당: <b>${esc(it.current)}님</b>${it.currentId===it.owner&&!it.stays?` (${it.reason?esc(it.reason)+'로 ':''}그날 못 가서 옮겨야 함)`:''}</p>
    ${it.reason?`<p class="lab" style="margin:0">통화 사유: 담당 테크니션 ${esc(it.reason)}</p>`:''}
-   <div class="meta">${DATA.me.isAdmin?`<span>전화할 사람: ${esc(it.callerName||it.ownerName)}</span>`:''}
+   <p class="lab" style="margin:0">먼저 전화할 사람: <b>${esc(it.callerName||it.ownerName)}님</b>${DATA.me.name===(it.callerName||it.ownerName)?' (나)':' — 담당과 팀장 둘 다 이 카드를 봅니다. 겹쳐 전화하지 않게 먼저 전화할 사람이 합니다'}</p>
+   <div class="meta">
     <a class="tel" href="tel:${esc(it.phone.replace(/-/g,''))}">${esc(it.phone)}</a>
     <span>${esc(it.bld||it.addr)}</span><span>${esc(it.cars)}</span><span>${esc(it.products)}</span>
     ${(it.otherResv||[]).length?`<span>이 고객 다른 예약: ${it.otherResv.map((k)=>`${dayLabel(k.slice(0,10))} ${k.slice(11)}`).join(', ')}</span>`:''}</div>`;
