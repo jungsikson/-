@@ -103,6 +103,9 @@ textarea{resize:vertical;min-height:44px}
 .clue{background:var(--warn-soft);border-radius:8px;padding:10px;font-size:14px}
 .clue ul{margin:6px 0;padding-left:18px;display:flex;flex-direction:column;gap:3px}
 .clue a{color:var(--ink);font-weight:600}
+.pbox{background:var(--surface);border-radius:8px;padding:10px;font-size:14px}
+.pbox .thumbs{display:flex;gap:8px;margin-top:8px}
+.pbox .thumbs img{width:72px;height:72px;object-fit:cover;border-radius:6px;background:var(--line);display:block}
 details.hist{background:var(--accent-soft);border-radius:8px;padding:8px 10px;font-size:14px}
 details.hist summary{cursor:pointer;font-weight:600}
 details.hist ul{margin:6px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:4px;color:var(--ink2)}
@@ -476,6 +479,17 @@ function scriptFor(c){
     <p class="note">하지 않는 말: "밖에서 세차 안 해요" · "겨울엔 원래 못 해요" · 이유 없이 "추워서 안 돼요" · 가 보기 전에 "아마 못 할 거예요" · "날씨 상관없이 해 드릴게요"</p></details>`;
 }
 // 이 주소에 남은 기록(다음 방문·다음 겨울에도 그대로 보임): 팀장이 확인한 주차 위치, 회사 사정 취소, 중단 기록
+// 세차 완료 사진으로 본 자리(12/2): 서버가 매시간 주소마다 최근 세차 사진을 판정. 참고만, 주차 유형은 팀장이 ①에서 고름
+function photoBox(c){const aids=[...new Set(resvOf(c.user_id).map(r=>+r.aid).filter(Boolean))];
+  const ps=(D.photos||[]).filter(p=>aids.includes(+p.aid));if(!ps.length)return '';
+  return ps.map(p=>{const tk=String(p.taken_kst||'');const when=tk?`${fmtDate(tk.slice(0,10))} ${tk.slice(11,16)}`:'';
+    const sun=p.sun==='실내라 해당 없음'||p.sun==='모름'?'':` · 사진 찍을 때 ${esc(p.sun)}`;
+    const ice=p.ice==='눈·얼음 보임'?' · <b class="bad">눈·얼음 보임</b>':'';
+    const head=p.lot==='모름'?'사진으로는 주차 자리를 알 수 없음':`<b>${esc(p.lot)}</b>로 보임${sun}${ice}`;
+    const imgs=(p.photos||[]).map(u=>`<a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" loading="lazy" alt="세차 완료 사진"></a>`).join('');
+    return `<div class="pbox">세차 사진으로 본 자리${aids.length>1?` (주소 ${aids.indexOf(+p.aid)+1})`:''}: ${head}
+      <div class="note">${when} 세차 사진 · 확실함 ${esc(p.sure||'-')} · ${esc(p.why||'')}. 참고용. 주차 위치는 통화로 확인해 2의 ①에서 고릅니다</div>
+      <div class="thumbs">${imgs}</div></div>`;}).join('');}
 function addrSummary(c){const aids=new Set(resvOf(c.user_id).map(r=>+r.aid).filter(Boolean));const ev=(D.addrEvents||[]).filter(e=>aids.has(+e.aid));if(!ev.length)return '';
   const pk=ev.filter(e=>e.kind==='parking').sort((a,b)=>String(b.at).localeCompare(String(a.at)))[0];
   const nC=new Set(ev.filter(e=>e.kind==='cancel').map(e=>e.ref)).size,nS=ev.filter(e=>e.kind==='stop').length;
@@ -520,6 +534,7 @@ function cardBody(c){
   const s1=`${stopBanner(c)}${step(1,'전화')}
     <div class="meta">${esc(c.cars)}<br>${esc(c.products||c.ticket)} · 지난 세차 ${c.washes??'-'}회${c.sub_since?` · 구독 ${(()=>{const mo=Math.max(0,Math.round((Date.parse(kstToday())-Date.parse(c.sub_since))/(30.4*864e5)));return mo<1?'이번 달 시작':mo+'개월째';})()}`:''} · 지난 중단 ${pastStop(c).length}번 · 컴플레인 ${c.complaints??0}건<span class="note">(CS 시트 기준, 최대 7일 늦음)</span><br>${esc(c.building||'건물명 없음')} · 주차 ${esc(lotLabel(c.lot))}${c.lot!=='확인 필요'?`<br>주소: ${esc(c.addr||'없음')} ${c.addr?`<a class="maplink" href="https://map.naver.com/p/search/${encodeURIComponent(c.addr)}" target="_blank" rel="noopener">네이버지도</a>`:''}<br>고객 주차 메모: ${esc(c.park_memo||'없음')}`:''}</div>
     ${addrSummary(c)}
+    ${photoBox(c)}
     ${c.lot==='확인 필요'?`<div class="clue"><b>주차 유형 확인 필요</b> · 전화 전에 짐작해 보세요<ul>
       <li>주소: ${esc(c.addr||'없음')} ${c.addr?`<a class="maplink" href="https://map.naver.com/p/search/${encodeURIComponent(c.addr)}" target="_blank" rel="noopener">네이버지도</a>`:''}</li>
       <li>고객 주차 메모: ${esc(c.park_memo||'없음')}</li><li>지난 해피콜 주차 기록: ${esc(c.hp_parking||'없음')}</li><li>같은 건물 다른 고객: ${esc(c.same_bldg||'없음')}</li></ul></div>`:''}
