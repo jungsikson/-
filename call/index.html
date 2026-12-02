@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>전화영업 예약 조정</title>
+<title>옮겨야 할 내 예약</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <style>
@@ -79,8 +79,8 @@ textarea{width:100%;min-height:64px;border-radius:10px;padding:10px;background:v
 <body>
 <div class="wrap">
   <section class="gate" id="gate">
-    <h1>전화영업 예약 조정</h1>
-    <p>회사 구글 계정으로 로그인하면 내 예약 고객 목록이 나옵니다.</p>
+    <h1>옮겨야 할 내 예약</h1>
+    <p>운영팀이 옮기지 못해 고객님께 전화로 여쭤봐야 하는 예약이 나옵니다. 회사 구글 계정으로 로그인해 주세요.</p>
     <button class="btn" id="login">구글 계정으로 로그인</button>
     <p class="err" id="gerr" hidden></p>
   </section>
@@ -93,7 +93,7 @@ textarea{width:100%;min-height:64px;border-radius:10px;padding:10px;background:v
 
     <details class="guide" id="guide">
       <summary>통화 순서와 상황별 대응</summary>
-      <p class="say">“안녕하세요, 카라멜 세차입니다. 예약하신 날 담당 테크니션이 회사 업무로 빠지게 돼서, 같은 날 다른 시간으로 옮겨도 괜찮으실지 여쭤보려고 연락드렸습니다.”</p>
+      <p class="say">“안녕하세요, 카라멜 세차입니다. 예약하신 날 담당 테크니션이 (카드에 적힌 사유)로 그날 방문이 어렵게 돼서, 다른 시간으로 옮겨도 괜찮으실지 여쭤보려고 연락드렸습니다.”</p>
       <ul class="sc">
         <li><b>바꾼 시간이 괜찮다고 하시면</b><span>다른 테크니션이 간다는 것까지 말씀드리고, 아래에서 그 시각을 눌러 옮깁니다. 고객님께 문자는 따로 가지 않습니다.</span></li>
         <li><b>원래 시간이 꼭 필요하시면</b><span>“원래 시간 그대로 다른 테크니션이 가도록 맞춰 드리겠습니다”라고 하고 [원래 시각 꼭 필요]를 누릅니다.</span></li>
@@ -104,6 +104,14 @@ textarea{width:100%;min-height:64px;border-radius:10px;padding:10px;background:v
         <li><b>전화를 안 받으시면</b><span>문자는 보내지 말고 1시간 뒤 다시 겁니다. 걸 때마다 [연락 안 됨]을 누르면 부재 횟수가 남습니다. 오후 5시까지 안 되면 원래 시간 그대로 두고 운영팀이 처리합니다.</span></li>
       </ul>
     </details>
+
+    <section class="card" id="assign" hidden>
+      <b>고객 전화로 넘기기 (운영)</b>
+      <p class="lab" style="margin:0">같은 시간 이관을 다 해 보고도 못 옮긴 예약만 넘깁니다. 담당이 휴가면 그 팀 팀장, 아니면 담당 테크니션 화면에 뜹니다.</p>
+      <input id="asgRid" inputmode="numeric" placeholder="예약 번호" style="border:1px solid var(--line);border-radius:10px;padding:10px;font-size:16px">
+      <input id="asgMemo" placeholder="메모 (선택: 추천 시간·주의할 점)" style="border:1px solid var(--line);border-radius:10px;padding:10px;font-size:16px">
+      <button class="btn" id="asgBtn">넘기기</button>
+    </section>
 
     <div id="list"></div>
   </main>
@@ -143,7 +151,8 @@ const FINAL=['keep','other_day','refuse','cancel'];
 const isDone=(it)=>!!it.stays||it.logs.some((l)=>l.kind==='handoff')||!!it.moved||!!it.sameTime||!!it.opsMoved||(it.logs.some((l)=>l.kind==='indoor'&&l.ok)&&it.currentId!==it.owner)||it.logs.some((l)=>FINAL.includes(l.kind));
 function render(){
   const its=DATA.items;
-  $('title').textContent=DATA.me.isAdmin?'전화영업 전화할 고객':`${DATA.me.name}님 전화할 고객`;
+  $('title').textContent=DATA.me.isAdmin?'옮겨야 할 예약 (전체)':'옮겨야 할 내 예약';
+  $('assign').hidden=!DATA.me.isAdmin;
   $('left').textContent=its.filter((x)=>!isDone(x)).length;
   $('doneN').textContent=its.filter(isDone).length;
   // 전화할 일이 없는 고객(옮김·그대로 감·운영 정리)은 목록에서 뺀다(12/2 희준님 "전화할 게 없으면 고객이 있을 필요가 없잖아")
@@ -162,8 +171,9 @@ function card(it){
   const u=UI[it.rid]||(UI[it.rid]={pick:null,kind:null,memo:'',days:null,open:false});
   const last=it.logs.filter((l)=>!['memo','assign','auto_notice','offer'].includes(l.kind)).slice(-1)[0];
   const head=`<div class="chead"><b>${esc(it.customer)} 고객님</b><span class="t">${dayLabel(it.day)} ${it.kst.slice(11)}</span></div>
-   <p class="lab" style="margin:0">지금 담당: <b>${esc(it.current)}님</b>${it.currentId===it.owner&&!it.stays?' (전화영업으로 빠져 있어 옮겨야 함)':''}</p>
-   <div class="meta">${DATA.me.isAdmin?`<span>전화: ${esc(it.ownerName)}</span>`:''}
+   <p class="lab" style="margin:0">지금 담당: <b>${esc(it.current)}님</b>${it.currentId===it.owner&&!it.stays?` (${it.reason?esc(it.reason)+'로 ':''}그날 못 가서 옮겨야 함)`:''}</p>
+   ${it.reason?`<p class="lab" style="margin:0">통화 사유: 담당 테크니션 ${esc(it.reason)}</p>`:''}
+   <div class="meta">${DATA.me.isAdmin?`<span>전화할 사람: ${esc(it.callerName||it.ownerName)}</span>`:''}
     <a class="tel" href="tel:${esc(it.phone.replace(/-/g,''))}">${esc(it.phone)}</a>
     <span>${esc(it.bld||it.addr)}</span><span>${esc(it.cars)}</span><span>${esc(it.products)}</span>
     ${(it.otherResv||[]).length?`<span>이 고객 다른 예약: ${it.otherResv.map((k)=>`${dayLabel(k.slice(0,10))} ${k.slice(11)}`).join(', ')}</span>`:''}</div>`;
@@ -222,6 +232,8 @@ $('list').addEventListener('click',async(e)=>{
     DATA=await api('load').catch(()=>DATA);render();
   }
 });
+$('asgBtn').onclick=async()=>{const rid=Number(($('asgRid').value||'').replace(/\D/g,''));if(!rid){toast('예약 번호를 넣어 주세요');return;}
+  $('asgBtn').disabled=true;try{const r=await api('assign',{rid,memo:$('asgMemo').value||''});toast(r.message||'');if(r.ok){$('asgRid').value='';$('asgMemo').value='';DATA=await api('load');render();}}catch(e){toast(e.message);}$('asgBtn').disabled=false;};
 $('list').addEventListener('input',(e)=>{const t=e.target;if(t.dataset.memo)UI[Number(t.dataset.memo)].memo=t.value;});
 
 SB.auth.onAuthStateChange((ev,s)=>{const u=s?.user;if(u&&/@thetrive\.com$/i.test(u.email||''))enter();else if(u){SB.auth.signOut();showGate(`${u.email}은 회사 계정이 아닙니다`);}else if(ev==='SIGNED_OUT')showGate();});
