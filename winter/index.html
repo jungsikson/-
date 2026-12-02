@@ -566,9 +566,12 @@ function stepsBox(c){
     L.push('고객이 세우기로 한 자리를 아래 2의 메모에 적기');
     L.push('아래 2에서 [통화함] 다시 누르기');}
   else if(taskOf(c,'call')||lotQ){kind=k.result==='부재(다시 걸기)'?'첫 전화 (다시 걸기)':k.result==='연락 안 됨(문자 보냄)'?'첫 전화 (회신 기다림, 다시 걸기)':'첫 전화';
-    L.push(`전화해서 겨울 안내하고 "차를 지하에 세우세요, 지상에 세우세요?" 묻기`);
-    L.push('아래 2에서 [통화함] 누르고 ①주차 위치 고르기 → 지하면 여기서 끝');
-    if(late.length)L.push(`지상이면 ${list(late)} 예약을 고객이 고른 낮 시각(10·12·14시)으로: 아래 3에서 그 시각 누르기`);}
+    if(lotQ){L.push(`전화해서 겨울 안내하고 "차를 지하에 세우세요, 지상에 세우세요?" 묻기`);
+      L.push('아래 2에서 [통화함] 누르고 ①주차 위치 고르기 → 지하면 여기서 끝');
+      if(late.length)L.push(`지상이면 ${list(late)} 예약을 고객이 고른 낮 시각(10·12·14시)으로: 아래 3에서 그 시각 누르기`);}
+    else{L.push(`전화해서 겨울 안내하기: "밖에 세운 차는 물이 얼지 않게 오전 10시·낮 12시·오후 2시에만 세차해요"`);
+      L.push('아래 2에서 [통화함] 누르고 ①주차 위치(평소 세우는 곳) 고르기');
+      if(late.length)L.push(`${list(late)} 예약을 고객이 고른 낮 시각으로: 아래 3에서 그 시각 누르기`);}}
   else if(late.length||pendingOf(c.user_id).some(r=>!asked(r))){kind='예약 시각 옮기기';
     L.push(`고객과 통화해서 ${list(late.length?late:pendingOf(c.user_id))} 예약을 언제로 옮길지 정하기`);
     L.push('아래 3에서 고객이 고른 시각 누르기');}
