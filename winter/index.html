@@ -313,7 +313,7 @@ function renderProg(){
   $('prog').innerHTML=`<span>통화함 <b>${called}</b>/${cs.length}명</span><span>옮김 완료 <b>${done}</b>/${mv.length}건</span>`;
 }
 // 할 일 구분(누르면 그 일에 해당하는 고객만). 순서 = 급한 순서
-const TASKS=[['rebook','취소된 세차 다시 잡기'],['fc','추운 날 준비 전화'],['ready','옮기기 남음'],['follow','옮기기 확인'],['call','첫 전화'],['lot','실내·야외 확인']];
+const TASKS=[['fc','추운 날 준비 전화'],['ready','옮기기 남음'],['follow','옮기기 확인'],['call','첫 전화'],['lot','실내·야외 확인']];
 function taskOf(c,t){const rs=resvOf(c.user_id);const k=callOf(c.user_id);
   if(t==='call')return !k.result||k.result==='부재(다시 걸기)'||k.result==='연락 안 됨(문자 보냄)';
   if(t==='fc')return fcCallDue(c.user_id);
@@ -515,14 +515,14 @@ function photoBox(c){const aids=[...new Set(resvOf(c.user_id).map(r=>+r.aid).fil
       <div class="thumbs">${imgs}</div>${aids.length===1&&!callOf(c.user_id).parking&&p.lot!=='모름'?`<div class="row"><button class="btn ghost sm" data-photolot="${esc(p.lot)}" data-uid="${c.user_id}">사진이 맞으면: 주차 위치 '${esc(p.lot)}'로 저장</button></div>`:''}</div>`;}).join('');}
 function addrSummary(c){const aids=new Set(resvOf(c.user_id).map(r=>+r.aid).filter(Boolean));const ev=(D.addrEvents||[]).filter(e=>aids.has(+e.aid));if(!ev.length)return '';
   const pk=ev.filter(e=>e.kind==='parking').sort((a,b)=>String(b.at).localeCompare(String(a.at)))[0];
-  const nC=new Set(ev.filter(e=>e.kind==='cancel'&&!preCancelRef(e.ref)).map(e=>e.ref)).size,nS=ev.filter(e=>e.kind==='stop').length;
+  const nC=0,nS=ev.filter(e=>e.kind==='stop').length;
   const parts=[];if(pk)parts.push(`주차 ${esc(pk.info)} (${esc(pk.by_name||'')} ${kdt(pk.at)} 확인)`);if(nC)parts.push(`회사 사정 취소 ${nC}회`);if(nS)parts.push(`중단 기록 ${nS}번`);
   const two=nC+nS>=1?`<br><b>이 주소는 중단한 적 있음 → 비슷한 날씨면 처음부터 대안으로 잡습니다</b>`:'';
   return `<div class="addr">이 주소 기록: ${parts.join(' · ')}${two}</div>`;}
 // 같은 주소의 지난 중단(지금 다시 잡는 중인 취소는 '지난번'이 아니라 빼고 본다)
 function pastStop(c){const aids=new Set(resvOf(c.user_id).map(r=>+r.aid).filter(Boolean));
   const cur=new Set(resvOf(c.user_id).filter(r=>r.canceled&&!isDone(r)).map(r=>String(r.rid)));
-  return (D.addrEvents||[]).filter(e=>aids.has(+e.aid)&&(e.kind==='cancel'||e.kind==='stop')&&!(e.kind==='cancel'&&(cur.has(String(e.ref))||preCancelRef(e.ref))));}
+  return (D.addrEvents||[]).filter(e=>aids.has(+e.aid)&&(e.kind==='stop'||(e.kind==='cancel'&&(D.addrEvents||[]).some(x=>x.kind==='freeze'&&String(x.ref)===String(e.ref))))&&!(e.kind==='cancel'&&(cur.has(String(e.ref))||preCancelRef(e.ref))));}
 // 대안을 검토할 중단 = 지난 중단 중 '미이동'이 아닌 것(옮기면 되는 주소는 대안으로 바꾸지 않음)
 const pastFreeze=c=>pastStop(c).filter(e=>!(e.kind==='cancel'&&(D.addrEvents||[]).some(x=>x.kind==='freeze_nomove'&&String(x.ref)===String(e.ref))));
 // 카드 맨 위(11/27 오후): 같은 주소에서 지난번에 멈춘 날 + 이번에 먼저 검토할 대안
@@ -647,9 +647,9 @@ function viewToday(){
   const must=cs.filter(c=>bucket(c)==='must').sort(byNext),soon=cs.filter(c=>bucket(c)==='soon').sort(byNext),later=cs.filter(c=>bucket(c)==='later').length;
   const t=kstToday();const ids=new Set(cs.map(c=>+c.user_id));
   const callsToday=new Set((D.callLogs||[]).filter(l=>ids.has(+l.user_id)&&l.fields&&l.fields.result&&new Date(new Date(l.at).getTime()+9*3600e3).toISOString().slice(0,10)===t).map(l=>+l.user_id)).size;
-  const head=must.length?`<p class="big">오늘 꼭 전화 <b>${must.length}</b>명</p><p class="note">예약이 3일 안으로 다가온 고객과 취소된 세차 고객입니다. 오늘은 이 사람들만 하면 됩니다.${callsToday?` 오늘 통화 기록 ${callsToday}명.`:''}</p>`
+  const head=must.length?`<p class="big">오늘 꼭 전화 <b>${must.length}</b>명</p><p class="note">예약이 3일 안으로 다가온 고객입니다. 오늘은 이 사람들만 하면 됩니다.${callsToday?` 오늘 통화 기록 ${callsToday}명.`:''}</p>`
     :`<p class="big">오늘 꼭 할 전화는 끝났습니다</p><p class="note">${callsToday?`오늘 통화 기록 ${callsToday}명. `:''}새로 급한 고객이 생기면 여기에 뜹니다.</p>`;
-  return `<div class="todaybox">${head}<p class="kinds">팀장 할 일은 세 가지입니다. <b>첫 전화</b>(차 세우는 자리 묻기, 지상이면 08·16·18시를 낮으로) · <b>취소된 세차 다시 잡기</b> · <b>추운 날 준비 전화</b>(월·수 예보 뒤). 이름을 누르면 할 일이 단계별로 나옵니다.</p></div><div class="list">${must.map(cardRow).join('')}</div>
+  return `<div class="todaybox">${head}<p class="kinds">팀장 할 일은 두 가지입니다. <b>첫 전화</b>(차 세우는 자리 묻기, 지상이면 08·16·18시를 낮으로) · <b>추운 날 준비 전화</b>(월·수 예보 뒤). 이름을 누르면 할 일이 단계별로 나옵니다.</p></div><div class="list">${must.map(cardRow).join('')}</div>
     ${soon.length?`<details class="more"><summary>여유 있으면: 예약이 4–7일 뒤인 고객 ${soon.length}명</summary><div class="list">${soon.map(cardRow).join('')}</div></details>`:''}
     ${later?`<p class="later">나머지 ${later}명은 예약이 일주일 안으로 다가오면 여기에 뜹니다. 지금은 안 해도 됩니다.</p>`:''}`;
 }
@@ -706,7 +706,7 @@ function viewGuide(){
   return `<details class="guide" open><summary>팀장 할 일 (언제 무엇을)</summary><ul>
   <li><b>① 매일 · 오늘 꼭 전화</b>: 화면을 열면 맨 위 '오늘 꼭 전화 N명'만 하면 됩니다. 예약이 3일 안으로 다가온 고객과 취소된 세차 고객입니다. 08·16·18시 예약은 통화하면서 카드 3에서 고객이 고른 시각을 누르면 바로 옮겨집니다. 여유 있으면 4–7일 뒤 고객까지</li>
   <li><b>② 매주 월·수 08:10 이후 · 예보</b>: #caramel_팀장에 팀장님 태그로 판정 글 → <b>추움</b>(최저 3℃ 미만·눈)은 <b>옮기지 않고 그대로 방문</b>. [추움(협조 전화)] 칩에서 전화: ①"해 드리려고 준비하고 있습니다" ②"예보상 차 보호·바닥 안전 때문에 어려울 수도 있어서, 당일 담당 테크니션이 가서 확인하고 최대한 해 드릴게요" ③실내 주차장(입구에서 먼 안쪽)이나 해 드는 자리로 옮겨 두기·시동 걸어 데워 두기 부탁 → 고객이 약속한 자리를 메모에 남기고 [통화함]을 다시 누름(테크니션 해피콜은 확인만 함). 당일 재확인 전화는 없음, 테크니션이 가서 확인. 고객이 원할 때만 [날씨로 옮기기] / <b>가능</b>은 예정대로 안내 / <b>비 예보</b> 표시가 붙은 예약은 고객에게 알려 드리고 원하면 미리 다른 날로 / <b>애매</b>는 예보를 못 받은 경우라 테크니션이 당일 현장에서 판단</li>
-  <li><b>③ 테크니션이 멈춘 날 · 다시 잡기</b>: #caramel_실시간 취소 알림 → 5분 안에 [회사 사정 취소 다시 잡기] 칩에 뜸(카드를 펼치면 바로) → 스레드의 테크니션 기록(자리·기온·언 곳·사진) 확인 → 카드 3에서 [결빙 중단이었음]·[결빙-미이동] 표시 → 바로 고객 전화 → 1주 뒤 낮으로 새 예약, 그 주 추움 예보면 미리 따뜻한 날로(컨시어지는 탁송, SA급·고단가는 세차장 먼저, ⑥). 테크니션 판단은 뒤집지 않음</li>
+  <li><b>③ (12/2부터 이 화면에서 안 함) 취소된 세차 다시 잡기</b>: 취소 뒤 다시 잡는 일은 #caramel_실시간에서 처리합니다. 아래는 옛 안내: #caramel_실시간 취소 알림 → 5분 안에 [회사 사정 취소 다시 잡기] 칩에 뜸(카드를 펼치면 바로) → 스레드의 테크니션 기록(자리·기온·언 곳·사진) 확인 → 카드 3에서 [결빙 중단이었음]·[결빙-미이동] 표시 → 바로 고객 전화 → 1주 뒤 낮으로 새 예약, 그 주 추움 예보면 미리 따뜻한 날로(컨시어지는 탁송, SA급·고단가는 세차장 먼저, ⑥). 테크니션 판단은 뒤집지 않음</li>
   <li><b>④ 수시 · 새 고객·새 예약</b>: 새로 들어온 고객은 [첫 전화], 통화한 고객의 새 08·16·18시 예약은 [옮기기 남음]에 뜸</li>
   <li><b>⑤ 다시 잡기 부탁한 뒤 · 마무리 확인</b>: [옮기기 확인] 칩. 3시간째 그대로면 슬랙 카드 확인 후 다시 부탁. 부탁과 다르게 바뀌었으면 고객에게 알리고 [확인함]</li>
   <li><b>⑥ 중단되면 대안</b>: 컨시어지 → 첫 중단부터 회사 부담 탁송(안테나샵) / SA급·고단가 상품 → 첫 중단부터 회사 부담 세차장(고객이 직접) / 그 밖 → 1주 뒤 낮으로 잡아 두고, 그 주 추움 예보면 미리 연락해 따뜻한 날로(따뜻하면 그대로). 탁송·세차장은 희준님께 요청</li>
