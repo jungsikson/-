@@ -72,6 +72,11 @@ details.more summary::before{content:'▸';margin-right:6px}
 details.more[open] summary::before{content:'▾'}
 details.more summary::-webkit-details-marker{display:none}
 .today{font-size:14px;color:var(--ink);margin:6px 0 2px;width:100%}
+.todaybox{margin:16px 0 8px}
+.todaybox .big{font-size:22px;font-weight:600;margin:0}
+.todaybox .big b{color:var(--warn)}
+.bytask{width:100%;margin-top:6px;font-size:14px;color:var(--ink2)}
+.later{color:var(--ink2);font-size:14px;margin:16px 0}
 .slk,.maplink{display:inline-flex;align-items:center;min-height:40px;padding:0 4px;color:var(--ink2)}
 .seg button,.btn.sm{min-height:44px}
 .chip{min-height:40px}
@@ -324,7 +329,8 @@ function renderChips(){
   const today=counts.filter(x=>x[2]).map(x=>`${x[1]} ${x[2]}`).join(' → ');
   const tasks=counts.filter(([t,l,n])=>n||TASK===t).map(([t,l,n])=>`<button class="chip" aria-pressed="${TASK===t}" data-task="${t}">${l} ${n}</button>`).join('');
   const lf=TASK==='rebook'?`<div class="tasks">${[['','전체'],['야외','야외'],['빈칸','주차 유형 빈칸'],['실내','실내']].map(([v,l])=>`<button class="chip" aria-pressed="${LOTF===v}" data-lotf="${v}">${l}</button>`).join('')}</div><p class="note">실내 주차장 취소는 결빙이 아닐 수도 있습니다(우천·재량 취소 포함). #caramel_실시간 상세에 [결빙]이면 카드 3에서 [결빙 중단이었음]</p>`:'';
-  box.innerHTML=tc+(TAB==='cust'?`<p class="today">${today?'할 일(왼쪽부터 급한 순)':'지금 남은 할 일이 없습니다'}</p><div class="tasks">${tasks}</div>${lf}`:'');
+  void today;
+  box.innerHTML=tc+(TAB==='cust'?`<details class="bytask" ${TASK?'open':''}><summary>할 일별로 전체 고객 보기</summary><div class="tasks">${tasks}</div>${lf}</details>`:'');
   box.querySelectorAll('button[data-lotf]').forEach(b=>b.onclick=()=>{LOTF=b.dataset.lotf;render();});
   box.querySelectorAll('button[data-z]').forEach(b=>b.onclick=()=>{TEAM=b.dataset.z;render();});
   box.querySelectorAll('button[data-task]').forEach(b=>b.onclick=()=>{TASK=TASK===b.dataset.task?'':b.dataset.task;LOTF='';render();window.scrollTo(0,0);});
@@ -585,8 +591,30 @@ function cardBody(c){
   }
   return `<section class="s">${s1}</section><section class="s">${s2}</section>${s3?`<section class="s">${s3}</section>`:''}${s4?`<section class="s">${s4}</section>`:''}`;
 }
+// 12/2 희준님 "오늘 누구 꼭 전화해야 되고 몇 명만 하면 된다": 기본 화면은 오늘 꼭 할 사람만
+// 오늘 꼭 = 할 일이 남았고 (취소된 세차가 있거나 다음 예약이 3일 안). 여유 있으면 = 4–7일 안. 나머지는 숨김
+function nextResv(c){const t=kstToday();return resvOf(c.user_id).filter(r=>!r.canceled&&r.kst.slice(0,10)>=t).sort((a,b)=>a.kst.localeCompare(b.kst))[0]||null;}
+function dayGap(k){return Math.round((Date.parse(k.slice(0,10)+'T00:00:00Z')-Date.parse(kstToday()+'T00:00:00Z'))/864e5);}
+function bucket(c){if(!nextOf(c))return '';if(taskOf(c,'rebook'))return 'must';const n=nextResv(c);if(!n)return 'later';const g=dayGap(n.kst);return g<=3?'must':g<=7?'soon':'later';}
+function cardRow(c){const nx=nextOf(c);const exp=EXP===+c.user_id;const n=nextResv(c);
+  return `<article class="card ${nx?'':'done'}${exp?' exp':''}" id="c${c.user_id}">
+      <button class="crow" data-exp="${c.user_id}" aria-expanded="${exp}"><span class="cname">${esc(c.name)}</span><span class="tag">${esc(c.team)} · ${esc(c.ticket)}${c.car_class==='SA급'?' · SA급':''}${n?` · 다음 예약 ${fmtKst(n.kst)}`:''}</span><span class="next ${nx?'':'ok'}">${nx||'할 일 없음'}</span></button>
+      ${exp?cardBody(c):''}
+    </article>`;}
+function viewToday(){
+  const cs=custList();const byNext=(a,b)=>String((nextResv(a)||{}).kst||'9').localeCompare(String((nextResv(b)||{}).kst||'9'));
+  const must=cs.filter(c=>bucket(c)==='must').sort(byNext),soon=cs.filter(c=>bucket(c)==='soon').sort(byNext),later=cs.filter(c=>bucket(c)==='later').length;
+  const t=kstToday();const ids=new Set(cs.map(c=>+c.user_id));
+  const callsToday=new Set((D.callLogs||[]).filter(l=>ids.has(+l.user_id)&&l.fields&&l.fields.result&&new Date(new Date(l.at).getTime()+9*3600e3).toISOString().slice(0,10)===t).map(l=>+l.user_id)).size;
+  const head=must.length?`<p class="big">오늘 꼭 전화 <b>${must.length}</b>명</p><p class="note">예약이 3일 안으로 다가온 고객과 취소된 세차 고객입니다. 오늘은 이 사람들만 하면 됩니다.${callsToday?` 오늘 통화 기록 ${callsToday}명.`:''}</p>`
+    :`<p class="big">오늘 꼭 할 전화는 끝났습니다</p><p class="note">${callsToday?`오늘 통화 기록 ${callsToday}명. `:''}새로 급한 고객이 생기면 여기에 뜹니다.</p>`;
+  return `<div class="todaybox">${head}</div><div class="list">${must.map(cardRow).join('')}</div>
+    ${soon.length?`<details class="more"><summary>여유 있으면: 예약이 4–7일 뒤인 고객 ${soon.length}명</summary><div class="list">${soon.map(cardRow).join('')}</div></details>`:''}
+    ${later?`<p class="later">나머지 ${later}명은 예약이 일주일 안으로 다가오면 여기에 뜹니다. 지금은 안 해도 됩니다.</p>`:''}`;
+}
 function viewCust(){
-  let cs=custList();if(TASK)cs=cs.filter(c=>taskOf(c,TASK));
+  if(!TASK)return viewToday();
+  let cs=custList();cs=cs.filter(c=>taskOf(c,TASK));
   if(!cs.length)return '<p class="empty">해당하는 고객이 없습니다</p>';
   return '<div class="list">'+cs.map(c=>{
     const nx=nextOf(c);const exp=EXP===+c.user_id;
@@ -635,7 +663,7 @@ function viewStop(){
 
 function viewGuide(){
   return `<details class="guide" open><summary>팀장 할 일 (언제 무엇을)</summary><ul>
-  <li><b>① 11/30(월)까지 · 첫 전화</b>: [첫 전화 남음] 칩. 야외 고객과 주차 유형 확인 고객 전원. 예약이 가까운 고객부터. 08·16·18시 예약은 카드 3에서 낮으로 옮김</li>
+  <li><b>① 매일 · 오늘 꼭 전화</b>: 화면을 열면 맨 위 '오늘 꼭 전화 N명'만 하면 됩니다. 예약이 3일 안으로 다가온 고객과 취소된 세차 고객입니다. 08·16·18시 예약은 통화하면서 카드 3에서 고객이 고른 시각을 누르면 바로 옮겨집니다. 여유 있으면 4–7일 뒤 고객까지</li>
   <li><b>② 매주 월·수 08:10 이후 · 예보</b>: #caramel_팀장에 팀장님 태그로 판정 글 → <b>추움</b>(최저 3℃ 미만·눈)은 <b>옮기지 않고 그대로 방문</b>. [추움(협조 전화)] 칩에서 전화: ①"해 드리려고 준비하고 있습니다" ②"예보상 차 보호·바닥 안전 때문에 어려울 수도 있어서, 당일 담당 테크니션이 가서 확인하고 최대한 해 드릴게요" ③실내 주차장(입구에서 먼 안쪽)이나 해 드는 자리로 옮겨 두기·시동 걸어 데워 두기 부탁 → 고객이 약속한 자리를 메모에 남기고 [통화함]을 다시 누름(테크니션 해피콜은 확인만 함). 당일 재확인 전화는 없음, 테크니션이 가서 확인. 고객이 원할 때만 [날씨로 옮기기] / <b>가능</b>은 예정대로 안내 / <b>비 예보</b> 표시가 붙은 예약은 고객에게 알려 드리고 원하면 미리 다른 날로 / <b>애매</b>는 예보를 못 받은 경우라 테크니션이 당일 현장에서 판단</li>
   <li><b>③ 테크니션이 멈춘 날 · 다시 잡기</b>: #caramel_실시간 취소 알림 → 5분 안에 [회사 사정 취소 다시 잡기] 칩에 뜸(카드를 펼치면 바로) → 스레드의 테크니션 기록(자리·기온·언 곳·사진) 확인 → 카드 3에서 [결빙 중단이었음]·[결빙-미이동] 표시 → 바로 고객 전화 → 1주 뒤 낮으로 새 예약, 그 주 추움 예보면 미리 따뜻한 날로(컨시어지는 탁송, SA급·고단가는 세차장 먼저, ⑥). 테크니션 판단은 뒤집지 않음</li>
   <li><b>④ 수시 · 새 고객·새 예약</b>: 새로 들어온 고객은 [첫 전화], 통화한 고객의 새 08·16·18시 예약은 [옮기기 남음]에 뜸</li>
