@@ -73,6 +73,10 @@ details.more[open] summary::before{content:'▾'}
 details.more summary::-webkit-details-marker{display:none}
 .today{font-size:14px;color:var(--ink);margin:6px 0 2px;width:100%}
 .todaybox{margin:16px 0 8px}
+.kinds{font-size:14px;color:var(--ink2);margin:6px 0 0}
+.steps{background:var(--surface);border-radius:8px;padding:12px;margin:8px 0 12px}
+.steps .kind{margin:0;font-size:16px}
+.steps ol{margin:8px 0 4px;padding-left:20px;display:flex;flex-direction:column;gap:4px;font-size:15px}
 .todaybox .big{font-size:22px;font-weight:600;margin:0}
 .todaybox .big b{color:var(--warn)}
 .bytask{width:100%;margin-top:6px;font-size:14px;color:var(--ink2)}
@@ -493,7 +497,8 @@ function scriptFor(c){
   if(fc.length)todo.push(`날씨로 옮기기로 한 ${fc.length}건 시각 고르기`);
   if(bad.length)todo.push('추운 날 준비 부탁(실내·해 드는 자리, 시동)');
   if(!todo.length)todo.push(firstCall?'겨울 안내하고 주차 위치 확인':'남은 할 일 없음');
-  return `<p class="todo"><b>이번 통화:</b> ${todo.join(' · ')}</p><details class="script"><summary>전화 대본 펼치기</summary><ul>${L.join('')}</ul>
+  void todo;
+  return `<details class="script"><summary>전화 대본 펼치기</summary><ul>${L.join('')}</ul>
     <p class="note">하지 않는 말: "밖에서 세차 안 해요" · "겨울엔 원래 못 해요" · 이유 없이 "추워서 안 돼요" · 가 보기 전에 "아마 못 할 거예요" · "날씨 상관없이 해 드릴게요"</p></details>`;
 }
 // 이 주소에 남은 기록(다음 방문·다음 겨울에도 그대로 보임): 팀장이 확인한 주차 위치, 회사 사정 취소, 중단 기록
@@ -542,6 +547,34 @@ const freezeBox=r=>{if(preCancel(r))return `<p class="note"><b>세차 전 미리
   <span class="seg"><button class="btn ghost sm" data-freeze="${r.rid}" data-kind="freeze" aria-pressed="${freezeOf(r)}">[결빙] 중단이었음</button><button class="btn ghost sm" data-freeze="${r.rid}" data-kind="freeze_nomove" aria-pressed="${nomoveOf(r)}">[결빙-미이동] 약속 자리로 안 옮김</button></span>
   ${st?`<br>${st}`:''}${n2}<br>결빙은 다음 예약 테크니션 메모에 "자리·언 곳 → 다른 자리 가능한지 확인", 미이동은 "전날 이동 꼭 확인"이 들어갑니다.${lotOf(r)!=='야외'?" 실내 주소는 '실내지만 얼 위험'이 되어 야외처럼 챙깁니다(5분 안).":''}</p>`;};
 const step=(n,t,extra='')=>`<h3 class="step"><span class="n">${n}</span>${t}${extra}</h3>`;
+// 12/2 희준님 "팀장이 해야 되는 걸 아주 명료하고 정확하게": 카드 맨 위에 이 고객의 할 일 종류 하나 + 이 고객에 맞춘 단계
+// 할 일은 세 종류: 첫 전화 / 취소된 세차 다시 잡기 / 추운 날 준비 전화 (+ 남은 시각 옮기기)
+function stepsBox(c){
+  const k=callOf(c.user_id);const rs=resvOf(c.user_id);const nx=nextOf(c);
+  if(!nx)return `<div class="steps"><p class="kind"><b>할 일 없음</b> · 이 고객은 끝났습니다</p></div>`;
+  const cx=rs.filter(r=>r.canceled&&!isDone(r));
+  const outA=OUTDOOR_ANS.includes(k.parking||''),inA=INDOOR_ANS.includes(k.parking||'');
+  const lotQ=c.lot==='확인 필요'&&!outA&&!inA;
+  const late=rs.filter(r=>!r.canceled&&!isDone(r)&&!asked(r)&&((r.needs_move&&!r.moved)||(r.lot_check&&badHour(r))));
+  const list=xs=>xs.map(r=>sayK(r.kst)).join(', ');
+  let kind,L=[];
+  if(taskOf(c,'rebook')){kind='취소된 세차 다시 잡기';
+    L.push(`전화해서 취소된 ${list(cx)} 세차를 언제 다시 할지 묻기`);
+    L.push('아래 3에서 고객이 고른 시각 누르기 · 다시 안 하겠다고 하면 [고객이 원하지 않음]');}
+  else if(taskOf(c,'fc')){kind='추운 날 준비 전화';
+    L.push(`전화해서 "${list(rs.filter(fcBad))} 세차는 준비하고 있어요. 그날 실내나 해 드는 자리에 세우고 시동 걸어 주세요"`);
+    L.push('고객이 세우기로 한 자리를 아래 2의 메모에 적기');
+    L.push('아래 2에서 [통화함] 다시 누르기');}
+  else if(taskOf(c,'call')||lotQ){kind=k.result==='부재(다시 걸기)'?'첫 전화 (다시 걸기)':k.result==='연락 안 됨(문자 보냄)'?'첫 전화 (회신 기다림, 다시 걸기)':'첫 전화';
+    L.push(`전화해서 겨울 안내하고 "차를 지하에 세우세요, 지상에 세우세요?" 묻기`);
+    L.push('아래 2에서 [통화함] 누르고 ①주차 위치 고르기 → 지하면 여기서 끝');
+    if(late.length)L.push(`지상이면 ${list(late)} 예약을 고객이 고른 낮 시각(10·12·14시)으로: 아래 3에서 그 시각 누르기`);}
+  else if(late.length||pendingOf(c.user_id).some(r=>!asked(r))){kind='예약 시각 옮기기';
+    L.push(`고객과 통화해서 ${list(late.length?late:pendingOf(c.user_id))} 예약을 언제로 옮길지 정하기`);
+    L.push('아래 3에서 고객이 고른 시각 누르기');}
+  else{kind=nx;L.push('아래 3의 표시를 확인하세요');}
+  return `<div class="steps"><p class="kind">할 일: <b>${esc(kind)}</b></p><ol>${L.map(x=>`<li>${x}</li>`).join('')}</ol><p class="note">다 하면 이 고객은 오늘 목록에서 빠집니다. 말할 문장이 필요하면 아래 '전화 대본 펼치기'</p></div>`;
+}
 function cardBody(c){
   const k=callOf(c.user_id);const rs=resvOf(c.user_id);const called=k.result==='통화함';
   const cx=rs.filter(r=>r.canceled);const mv=rs.filter(inPanel);
@@ -549,7 +582,7 @@ function cardBody(c){
   const q=custReq(c);const open=pendingOf(c.user_id);
   const lotWait=c.lot==='확인 필요'&&!OUTDOOR_ANS.includes(k.parking||'');
   // 1 전화
-  const s1=`${stopBanner(c)}${step(1,'전화')}
+  const s1=`${stepsBox(c)}${stopBanner(c)}${step(1,'전화')}
     <div class="meta">${esc(c.cars)}<br>${esc(c.products||c.ticket)} · 지난 세차 ${c.washes??'-'}회${c.sub_since?` · 구독 ${(()=>{const mo=Math.max(0,Math.round((Date.parse(kstToday())-Date.parse(c.sub_since))/(30.4*864e5)));return mo<1?'이번 달 시작':mo+'개월째';})()}`:''} · 지난 중단 ${pastStop(c).length}번 · 컴플레인 ${c.complaints??0}건<span class="note">(CS 시트 기준, 최대 7일 늦음)</span><br>${esc(c.building||'건물명 없음')} · 주차 ${esc(lotLabel(c.lot))}${c.lot!=='확인 필요'?`<br>주소: ${esc(c.addr||'없음')} ${c.addr?`<a class="maplink" href="https://map.naver.com/p/search/${encodeURIComponent(c.addr)}" target="_blank" rel="noopener">네이버지도</a>`:''}<br>고객 주차 메모: ${esc(c.park_memo||'없음')}`:''}</div>
     ${addrSummary(c)}
     ${photoBox(c)}
@@ -613,7 +646,7 @@ function viewToday(){
   const callsToday=new Set((D.callLogs||[]).filter(l=>ids.has(+l.user_id)&&l.fields&&l.fields.result&&new Date(new Date(l.at).getTime()+9*3600e3).toISOString().slice(0,10)===t).map(l=>+l.user_id)).size;
   const head=must.length?`<p class="big">오늘 꼭 전화 <b>${must.length}</b>명</p><p class="note">예약이 3일 안으로 다가온 고객과 취소된 세차 고객입니다. 오늘은 이 사람들만 하면 됩니다.${callsToday?` 오늘 통화 기록 ${callsToday}명.`:''}</p>`
     :`<p class="big">오늘 꼭 할 전화는 끝났습니다</p><p class="note">${callsToday?`오늘 통화 기록 ${callsToday}명. `:''}새로 급한 고객이 생기면 여기에 뜹니다.</p>`;
-  return `<div class="todaybox">${head}</div><div class="list">${must.map(cardRow).join('')}</div>
+  return `<div class="todaybox">${head}<p class="kinds">팀장 할 일은 세 가지입니다. <b>첫 전화</b>(차 세우는 자리 묻기, 지상이면 08·16·18시를 낮으로) · <b>취소된 세차 다시 잡기</b> · <b>추운 날 준비 전화</b>(월·수 예보 뒤). 이름을 누르면 할 일이 단계별로 나옵니다.</p></div><div class="list">${must.map(cardRow).join('')}</div>
     ${soon.length?`<details class="more"><summary>여유 있으면: 예약이 4–7일 뒤인 고객 ${soon.length}명</summary><div class="list">${soon.map(cardRow).join('')}</div></details>`:''}
     ${later?`<p class="later">나머지 ${later}명은 예약이 일주일 안으로 다가오면 여기에 뜹니다. 지금은 안 해도 됩니다.</p>`:''}`;
 }
