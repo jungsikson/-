@@ -140,6 +140,23 @@ textarea{width:100%;min-height:60px;resize:vertical}
 .ph span{position:absolute;left:4px;bottom:4px;font-size:11px;background:rgba(0,0,0,.6);color:#fff;border-radius:3px;padding:0 5px}
 .lb{position:fixed;inset:0;background:rgba(0,0,0,.85);display:flex;align-items:center;justify-content:center;z-index:10;cursor:zoom-out}
 .lb img{max-width:94vw;max-height:90vh}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.cal .wd{font-size:12px;color:var(--meta);text-align:center;padding-bottom:2px}
+.cal button{all:unset;box-sizing:border-box;display:grid;gap:1px;justify-items:center;padding:6px 2px;border-radius:6px;border:1px solid var(--border);cursor:pointer;min-height:48px;text-align:center}
+.cal button:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
+.cal button .dn{font-size:14px;font-weight:600}
+.cal button .ds{font-size:12px;color:var(--good)}
+.cal button.no{background:var(--ground);cursor:default;border-color:transparent}
+.cal button.no .dn{color:var(--meta);font-weight:400}
+.cal button.no .ds{color:var(--bad)}
+.cal button.out{visibility:hidden}
+.cal button.fit .ds{font-weight:700}
+.cal button[aria-pressed="true"]{background:var(--ink);border-color:var(--ink)}
+.cal button[aria-pressed="true"] .dn,.cal button[aria-pressed="true"] .ds{color:var(--surface)}
+.cal .mo{grid-column:1/-1;font-size:13px;font-weight:600;padding:6px 0 0}
+.carline{padding:6px 0;border-top:1px solid var(--rule)}
+.carline:first-child{border-top:0;padding-top:0}
+.past{color:var(--bad)}
 @media (max-width:900px){.cols{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:720px){
   .grid{grid-template-columns:minmax(0,1fr)}
@@ -264,7 +281,7 @@ async function openCustomer(uid){
     if(CARD.error)throw new Error(CARD.error);
   }catch(e){$('detail').innerHTML=`<div><button class="back" id="back">← 목록</button></div><div class="panel empty err">${esc(e.message)}</div>`;$('back').onclick=()=>$('grid').classList.remove('show-detail');return;}
   const bk=CARD.booking;
-  B={carId:bk.cars[0]?.id||null,addressId:bk.addrs[0]?.id||null,productId:null,mode:null,slot:null,useOpts:new Set(),free:new Set(),freeReason:'',memo:'',products:[],slots:[],loading:false,days:7,from:null};
+  B={carId:bk.cars[0]?.id||null,addressId:bk.addrs[0]?.id||null,productId:null,mode:null,slot:null,useOpts:new Set(),free:new Set(),freeReason:'',memo:'',products:[],slots:[],loading:false,days:35,from:null,day:null};
   const firstTicket=bk.cars.find((c)=>c.tickets>0); if(firstTicket)B.carId=firstTicket.id;
   B.mode=(bk.cars.find((c)=>c.id===B.carId)?.tickets||0)>0?'ticket':'postpaid';
   renderDetail();
@@ -287,7 +304,14 @@ function renderDetail(){
   const why=c.why?`<div class="panel sec"><h3>왜 끊겼나 <small>${esc(c.why.src)}</small></h3><div class="why-left${c.why.bad?'':' calm'}">${esc(c.why.text)}</div></div>`:'';
   const contacts=c.contacts.length||f.follow.length?`<ul class="tl">${c.contacts.map((x)=>`<li><span class="d num">${esc(String(x.at).slice(5,16))}</span><span>${esc(x.kind)}<span class="sub">${esc(x.text)}</span></span></li>`).join('')}${f.follow.map((x)=>`<li><span class="d">만료 안내</span><span>${esc(x)}</span></li>`).join('')}</ul>`:'<span class="sub">최근 연락 없음</span>';
   const hist=c.history.map((x)=>`<tr><td class="num">${x.day}<br><button class="btn" data-ph="${x.rid}" style="margin-top:4px">사진</button></td><td>${esc(x.svc)}<span class="sub">${esc(x.opts||'옵션 없음')} · ${esc(x.pay)}</span></td><td class="r">${esc(x.tech)}${x.score?` ★${x.score}`:''}</td></tr>`).join('');
-  const fut=c.future.length?`<div class="panel sec"><h3>잡혀 있는 예약</h3><ul class="tl">${c.future.map((x)=>`<li><span class="d num">${esc(x.kst.slice(5))}</span><span>${esc(x.tech)}<span class="sub">${esc(x.opts||'옵션 없음')}</span></span></li>`).join('')}</ul><p class="tip">이 예약을 고치거나 옵션을 붙이는 건 지금은 어드민에서 합니다.</p></div>`:'';
+  const fut=c.future.length?`<div class="panel sec" id="future"><h3>잡혀 있는 예약 <small>옵션은 여기서 바로 붙입니다</small></h3><ul class="tl">${c.future.map((x)=>`<li><span class="d num">${esc(x.kst.slice(5))}</span><span>${esc(x.tech)} · ${esc(x.svc||'')} · ${esc(x.pay||'')}<span class="sub">${esc(x.opts||'옵션 없음')}</span>
+      <button class="btn" data-att="${x.rid}" style="margin-top:4px">옵션 붙이기</button><div id="att-${x.rid}"></div></span></li>`).join('')}</ul><p class="tip">시간·담당 바꾸기와 취소는 지금은 어드민에서 합니다.</p></div>`:'';
+  const won=(n)=>Number(n).toLocaleString()+'원';
+  const pays=c.payments?.length?`<table><thead><tr><th>날짜</th><th>무엇 · 방법</th><th class="r">금액</th></tr></thead><tbody>${c.payments.map((p)=>`<tr><td class="num">${esc(p.day)}</td><td>${esc(p.name)}<span class="sub">${esc([p.pm,p.status!=='결제'?p.status:''].filter(Boolean).join(' · '))}</span></td>
+      <td class="r num">${won(p.amount)}${p.orig?`<span class="sub">정가 ${won(p.orig)} · ${won(p.orig-p.amount)} 할인</span>`:''}${p.point?`<span class="sub">포인트 ${Number(p.point).toLocaleString()}P 씀</span>`:''}${p.cancel?`<span class="sub past">${won(p.cancel)} 취소</span>`:''}</td></tr>`).join('')}</tbody></table>`:'<span class="sub">결제 기록 없음 (세차권·후불·무료로만 받았을 수 있음)</span>';
+  const today=new Date(Date.now()+9*3600e3).toISOString().slice(0,10);
+  const carsHtml=(c.carFacts||[]).map((x)=>`<div class="carline"><b>${esc(x.label)}</b> ${esc(x.plate)}${x.tier?` · <b>${x.tier}티어</b>`:''}<span class="sub">${esc([x.year,x.color].filter(Boolean).join(' · '))}</span>
+      <span class="sub">최초 등록 ${esc(x.registered||'모름')} · 검사 ${x.inspection?`<span class="${x.inspection<today?'past':''}">${esc(x.inspection)}${x.inspection<today?' 지남':''}</span>`:'모름'} · 보증 ${x.warranty?`<span class="${x.warranty<today?'past':''}">${esc(x.warranty)}${x.warranty<today?' 지남':''}</span>`:'모름'}</span></div>`).join('')||'<span class="sub">등록된 차량 없음</span>';
   $('detail').innerHTML=`
     <div><button class="back" id="back">← 목록</button></div>
     <div class="panel who">
@@ -308,13 +332,15 @@ function renderDetail(){
         ${holdHtml}
         ${fut}
         <div class="panel sec"><h3>최근 연락 <small>영업 전화·시트·동계·상담·알림톡</small></h3>${contacts}</div>
+        <div class="panel sec"><h3>차량 <small>티어 · 최초 등록 · 검사 · 보증</small></h3>${carsHtml}</div>
         <div class="panel sec"><h3>고객 정보</h3>
           <dl class="kv">${kv('세차',`<span class="num">${esc(f.count)}</span><span class="sub">${esc(f.cycle)}</span>`)}${kv('지난 담당',esc(f.lastTech))}${kv('리뷰',esc(f.review))}${kv('주차',esc(f.parking))}${kv('구독',esc(f.sub))}${kv('시트 비고',esc(f.sheetNote))}</dl>
-          <details class="more"><summary>더 보기: 차량·유입·광고</summary><dl class="kv">${kv('차량',f.cars.map(esc).join('<br>'))}${kv('유입',esc(f.source))}${kv('광고 수신',esc(f.ad))}</dl></details>
+          <details class="more"><summary>더 보기: 유입·광고</summary><dl class="kv">${kv('유입',esc(f.source))}${kv('광고 수신',esc(f.ad))}</dl></details>
         </div>
         <div class="panel sec" id="photos"></div>
         <div class="panel sec"><h3>최근 세차 <small>${c.history.length}건 · 담당과 별점</small></h3>
           ${hist?`<table><thead><tr><th>날짜</th><th>종류 · 옵션</th><th class="r">담당</th></tr></thead><tbody>${hist}</tbody></table>`:'<span class="sub">완료한 세차 없음</span>'}</div>
+        <div class="panel sec"><h3>결제 내역 <small>최근 8건 · 정가보다 적게 낸 건 할인</small></h3>${pays}</div>
       </div>
     </div>
     <div class="panel result" id="result"></div>`;
@@ -331,6 +357,7 @@ function renderDetail(){
     $('photos').innerHTML='<h3>세차 사진</h3><span class="sub">불러오는 중…</span>';$('photos').scrollIntoView({block:'start',behavior:'smooth'});
     try{const r=await api('photos',{uid:CUR,rid:Number(b.dataset.ph)});renderPhotos(r,c.history.find((h)=>h.rid===Number(b.dataset.ph))?.day);}catch(e){$('photos').innerHTML=`<h3>세차 사진</h3><span class="sub err">${esc(e.message)}</span>`;}
   });
+  document.querySelectorAll('[data-att]').forEach((b)=>b.onclick=()=>openAttach(Number(b.dataset.att)));
   renderBooking();renderResult();
 }
 
@@ -342,6 +369,8 @@ function renderPhotos(p,day){
   el.querySelectorAll('[data-big]').forEach((a)=>a.onclick=(e)=>{e.preventDefault();const d=document.createElement('div');d.className='lb';d.innerHTML=`<img src="${a.dataset.big}" alt="">`;d.onclick=()=>d.remove();document.body.appendChild(d);});
 }
 /* ── 예약 칸 ── */
+// 무료 옵션 목록: 외부만 세차면 이 차 티어의 '내부 세차 추가'를 맨 앞에
+function freeList(car,prodName){const xs=[...CARD.booking.free];if(car?.interior&&/외부\s*만/.test(prodName||''))xs.unshift(car.interior);return xs;}
 const chip=(g,v,label,on,extra='')=>`<button class="chip${extra}" data-g="${g}" data-v="${esc(v)}" aria-pressed="${!!on}">${label}</button>`;
 async function loadSlots(){
   if(!B.carId||!B.addressId)return;
@@ -349,7 +378,8 @@ async function loadSlots(){
   try{
     const opt=[...B.useOpts].map((id)=>CARD.booking.optTickets.find((o)=>o.id===id)?.optionId).filter(Boolean);
     const r=await api('slots',{uid:CUR,carId:B.carId,addressId:B.addressId,productId:B.productId,mode:B.mode,optionIds:opt,freeProductIds:[...B.free],lastTechId:CARD.booking.lastTechId,from:B.from,days:B.days});
-    B.products=r.products||[];B.slots=r.slots||[];B.minutes=r.minutes;B.zone=r.zone;B.serviceable=r.serviceable;B.err='';
+    B.products=r.products||[];B.slots=r.slots||[];B.minutes=r.minutes;B.zone=r.zone;B.serviceable=r.serviceable;B.err='';B.rFrom=r.from;B.rTo=r.to;
+    if(!B.day||!B.slots.some((x)=>x.day===B.day))B.day=B.slots[0]?.day||null;
     if(!B.productId||!B.products.some((p)=>p.productId===B.productId)){
       const p=(B.mode==='ticket'?B.products.find((x)=>x.owned>0):null)||B.products.find((x)=>/외부\s*\+\s*내부/.test(x.name))||B.products[0];B.productId=p?.productId||null;
     }
@@ -367,8 +397,9 @@ function renderBooking(){
   const head=B.mode==='ticket'?`<b>세차권으로 잡기</b><span class="sub">${esc(car?.label||'')}에 세차권 ${ownedAny.map((x)=>`${esc(x.name)} ${x.owned}장`).join(', ')||'확인 중'} → 결제 없이 예약</span>`
     :`<b>후불로 잡기</b><span class="sub">${ownedAny.length?`세차권이 있는데 후불로 잡습니다(${ownedAny.map((x)=>esc(x.name)+' '+x.owned+'장').join(', ')}). 잡을 때 한 번 더 묻습니다`:'세차권 없음 → 세차 끝나고 결제'}</span>`;
   const byDay={}; B.slots.forEach((s)=>{(byDay[s.day]=byDay[s.day]||[]).push(s);});
-  const slotsHtml=B.loading?'<span class="sub">빈 시간 불러오는 중…</span>':B.err?`<span class="sub err">${esc(B.err)}</span>`:!B.serviceable?'<span class="sub err">이 주소는 지금 서비스 지역이 아닙니다</span>':
-    Object.keys(byDay).length?Object.entries(byDay).map(([d,xs])=>`<div class="daygrp"><span class="d">${dayLabel(d)}</span><div class="chips">${xs.map((s)=>{const k=s.startAt+'|'+s.detailerId;const last=s.detailerId===bk.lastTechId;return chip('slot',k,`${s.hm} <small>${esc(s.tech)}${last?' · 지난 담당':''}</small>`,B.slot===k,last?' fit':'');}).join('')}</div></div>`).join(''):'<span class="sub">이 기간엔 빈 시간이 없습니다. 다음 주를 보세요.</span>';
+  const slotsHtml=B.loading?'<span class="sub">빈 시간 불러오는 중…</span>':B.err?`<span class="sub err">${esc(B.err)}</span>`:!B.serviceable?'<span class="sub err">이 주소는 지금 서비스 지역이 아닙니다</span>':calHtml(byDay,bk.lastTechId)+
+    (B.day&&byDay[B.day]?`<div class="daygrp" style="margin-top:10px"><span class="d">${dayLabel(B.day)}</span><div class="chips">${byDay[B.day].map((s)=>{const k=s.startAt+'|'+s.detailerId;const last=s.detailerId===bk.lastTechId;return chip('slot',k,`${s.hm} <small>${esc(s.tech)}${last?' · 지난 담당':''}</small>`,B.slot===k,last?' fit':'');}).join('')}</div></div>`
+    :`<p class="sub" style="margin-top:8px">${Object.keys(byDay).length?'날짜를 누르면 그날 시간이 나옵니다':'이 5주엔 빈 시간이 없습니다. 다음 5주를 보세요'}</p>`);
   el.innerHTML=`<h3>예약 잡기 <small>잡으면 바로 들어가고 고객에게 확정 알림톡이 갑니다</small></h3>
     <div class="why-left calm" style="margin-bottom:14px">${head}</div>
     <div style="display:grid;gap:14px">
@@ -378,11 +409,11 @@ function renderBooking(){
       <div><div class="step-label">결제</div><div class="chips">${chip('mode','ticket','세차권 차감',B.mode==='ticket')}${chip('mode','postpaid','후불(세차 뒤 결제)',B.mode==='postpaid')}</div></div>
       <div><div class="step-label">세차 종류</div><div class="chips">${B.products.map((x)=>chip('prod',x.productId,`${esc(x.name)} <small>${B.mode==='ticket'?(x.owned?`세차권 ${x.owned}장`:'세차권 없음'):x.price.toLocaleString()+'원'}</small>`,x.productId===B.productId)).join('')||'<span class="sub">불러오는 중…</span>'}</div></div>
       <div><div class="step-label">옵션: 가진 옵션권 쓰기</div><div class="chips">${bk.optTickets.length?bk.optTickets.map((o)=>chip('uopt',o.id,`${esc(o.name)} <small>${o.n}장</small>`,B.useOpts.has(o.id))).join(''):'<span class="sub">가진 옵션권 없음</span>'}</div></div>
-      <div><div class="step-label">옵션: 무료로 붙이기</div><div class="chips">${bk.free.map((o)=>chip('free',o.id,esc(o.name),B.free.has(o.id))).join('')}</div>
+      <div><div class="step-label">옵션: 무료로 붙이기 <small style="color:var(--meta)">괄호는 원래 가격</small></div><div class="chips">${freeList(car,p?.name).map((o)=>chip('free',o.id,`${esc(o.name)} <small>${o.price?Number(o.price).toLocaleString()+'원':''}</small>`,B.free.has(o.id))).join('')}</div>
         ${B.free.size?`<div class="step-label" style="margin-top:8px">무료 사유 (꼭 골라 주세요)</div><div class="chips">${['재방문 감사','불편 사과','빈 자리 채움','첫 체험'].map((x)=>chip('freason',x,x,B.freeReason===x)).join('')}</div>`:''}
-        <p class="tip">유료 옵션(후불)·세차권+차액은 아직 이 화면에서 못 붙입니다. 필요하면 메모에 적고 운영에 요청해 주세요.</p></div>
-      <div><div class="step-label">시간 <small style="color:var(--meta)">고객 앱 예약 화면과 같은 계산 · 굵은 칸이 지난 담당${B.minutes?` · ${B.minutes}분 기준`:''}</small></div>${slotsHtml}
-        <div class="chips" style="margin-top:6px"><button class="btn" id="prevw" ${!B.from?'disabled':''}>← 앞 주</button><button class="btn" id="nextw">다음 주 →</button></div></div>
+        <p class="tip">유료 옵션(후불)·세차권+차액은 아직 이 화면에서 못 붙입니다. 필요하면 메모에 적고 운영에 요청해 주세요. 외부만 세차를 고르면 '내부 세차 추가'가 무료 목록 맨 앞에 나옵니다.</p></div>
+      <div><div class="step-label">날짜·시간 <small style="color:var(--meta)">5주 달력 · 회색 '불가'는 빈 시간 없는 날 · 굵은 숫자는 지난 담당 가능${B.minutes?` · ${B.minutes}분 기준`:''}</small></div>${slotsHtml}
+        <div class="chips" style="margin-top:6px"><button class="btn" id="prevw" ${!B.from?'disabled':''}>← 앞 5주</button><button class="btn" id="nextw">다음 5주 →</button></div></div>
       <div><label class="step-label" for="bmemo">테크니션에게 남길 말</label><textarea id="bmemo" placeholder="예: 공기압 42로 맞춰 달라고 하심">${esc(B.memo)}</textarea></div>
       <p class="msg" id="bookmsg" role="status"></p>
       <div class="save-row"><button class="save" id="book" ${R.rid?'disabled':''}>${R.rid?'예약됨':'이대로 예약 잡기'}</button><span class="sub">휴무 무시·강제 배정·취소는 이 화면에서 하지 않습니다</span></div>
@@ -390,9 +421,60 @@ function renderBooking(){
   el.querySelectorAll('.chip[data-g]').forEach((b)=>b.onclick=()=>onBookChip(b.dataset.g,b.dataset.v));
   $('bmemo').oninput=(e)=>{B.memo=e.target.value;};
   bindAdd();
-  $('nextw').onclick=()=>{const base=B.from||new Date(Date.now()+9*3600e3+864e5).toISOString().slice(0,10);B.from=new Date(Date.parse(base+'T00:00:00Z')+7*864e5).toISOString().slice(0,10);loadSlots();};
-  $('prevw').onclick=()=>{if(!B.from)return;const t=new Date(Date.parse(B.from+'T00:00:00Z')-7*864e5).toISOString().slice(0,10);const tom=new Date(Date.now()+9*3600e3+864e5).toISOString().slice(0,10);B.from=t<=tom?null:t;loadSlots();};
+  $('nextw').onclick=()=>{const base=B.from||new Date(Date.now()+9*3600e3+864e5).toISOString().slice(0,10);B.from=new Date(Date.parse(base+'T00:00:00Z')+35*864e5).toISOString().slice(0,10);B.day=null;loadSlots();};
+  $('prevw').onclick=()=>{if(!B.from)return;const t=new Date(Date.parse(B.from+'T00:00:00Z')-35*864e5).toISOString().slice(0,10);const tom=new Date(Date.now()+9*3600e3+864e5).toISOString().slice(0,10);B.from=t<=tom?null:t;B.day=null;loadSlots();};
+  el.querySelectorAll('[data-day]').forEach((b)=>b.onclick=()=>{if(b.classList.contains('no'))return;B.day=b.dataset.day;B.slot=null;renderBooking();});
   $('book').onclick=()=>doBook({});
+}
+/* 5주 달력: 월요일부터. 빈 시간 없는 날은 '불가' */
+function calHtml(byDay,lastId){
+  const from=B.rFrom,to=B.rTo;if(!from||!to)return '';
+  const d0=new Date(from+'T00:00:00Z');const start=new Date(d0.getTime()-((d0.getUTCDay()+6)%7)*864e5);
+  let html='<div class="cal">'+'월화수목금토일'.split('').map((w)=>`<span class="wd">${w}</span>`).join('');
+  for(let t=start.getTime();;t+=864e5){
+    const d=new Date(t).toISOString().slice(0,10);if(d>to&&new Date(t).getUTCDay()===1)break;
+    if(d<from||d>to){html+=`<button class="out" tabindex="-1" aria-hidden="true"></button>`;continue;}
+    const xs=byDay[d]||[];const n=new Set(xs.map((x)=>x.hm)).size;const fit=xs.some((x)=>x.detailerId===lastId);
+    const md=+d.slice(8,10)===1||d===from?`${+d.slice(5,7)}/${+d.slice(8,10)}`:String(+d.slice(8,10));
+    html+=xs.length?`<button data-day="${d}" class="${fit?'fit':''}" aria-pressed="${B.day===d}" aria-label="${dayLabel(d)} 가능 ${n}개 시간"><span class="dn">${md}</span><span class="ds">${n}개${fit?' ·담당':''}</span></button>`
+      :`<button data-day="${d}" class="no" aria-disabled="true" aria-label="${dayLabel(d)} 불가"><span class="dn">${md}</span><span class="ds">불가</span></button>`;
+  }
+  return html+'</div>';
+}
+/* 잡힌 예약에 옵션 붙이기 */
+const AT={};
+function openAttach(rid){
+  const box=$('att-'+rid);if(!box)return;if(box.innerHTML){box.innerHTML='';return;}
+  const f=CARD.future.find((x)=>x.rid===rid);const bk=CARD.booking;
+  const car=bk.cars.find((c)=>c.id===f?.carId);
+  const frees=[...bk.free];if(car?.interior&&/외부\s*만/.test(f?.svc||''))frees.unshift(car.interior);
+  AT[rid]={use:new Set(),free:new Set(),reason:''};
+  const draw=()=>{const a=AT[rid];
+    box.innerHTML=`<div class="addbox"><b>${esc(f.kst.slice(5))} 예약에 옵션 붙이기</b>
+      <div class="step-label">가진 옵션권 쓰기</div><div class="chips">${bk.optTickets.length?bk.optTickets.map((o)=>`<button class="chip" data-au="${o.id}" aria-pressed="${a.use.has(o.id)}">${esc(o.name)} <small>${o.n}장</small></button>`).join(''):'<span class="sub">가진 옵션권 없음</span>'}</div>
+      <div class="step-label">무료로 붙이기 <small style="color:var(--meta)">괄호는 원래 가격</small></div><div class="chips">${frees.map((o)=>`<button class="chip" data-af="${o.id}" aria-pressed="${a.free.has(o.id)}">${esc(o.name)} <small>${o.price?Number(o.price).toLocaleString()+'원':''}</small></button>`).join('')}</div>
+      ${a.free.size?`<div class="step-label">무료 사유 (꼭 골라 주세요)</div><div class="chips">${['재방문 감사','불편 사과','빈 자리 채움','첫 체험'].map((x)=>`<button class="chip" data-ar="${x}" aria-pressed="${a.reason===x}">${x}</button>`).join('')}</div>`:''}
+      <div class="save-row"><button class="save dark" data-ago="1">이 예약에 붙이기</button><span class="msg" id="atm-${rid}" role="status"></span></div>
+      <span class="sub">붙이면 세차 시간이 늘어납니다. 뒤 예약과 겹치면 붙지 않고 이유가 나옵니다</span></div>`;
+    box.querySelectorAll('[data-au]').forEach((b)=>b.onclick=()=>{const n=+b.dataset.au;a.use.has(n)?a.use.delete(n):a.use.add(n);draw();});
+    box.querySelectorAll('[data-af]').forEach((b)=>b.onclick=()=>{const n=+b.dataset.af;a.free.has(n)?a.free.delete(n):a.free.add(n);draw();});
+    box.querySelectorAll('[data-ar]').forEach((b)=>b.onclick=()=>{a.reason=b.dataset.ar;draw();});
+    box.querySelector('[data-ago]').onclick=()=>doAttach(rid,{});
+  };
+  draw();
+}
+async function doAttach(rid,confirms){
+  const a=AT[rid],m=$('atm-'+rid);
+  if(!a.use.size&&!a.free.size){m.className='msg err';m.textContent='붙일 옵션을 골라 주세요';return;}
+  if(a.free.size&&!a.reason){m.className='msg err';m.textContent='무료 사유를 골라 주세요';return;}
+  m.className='msg';m.textContent='붙이는 중…';
+  try{
+    const r=await api('attach',{uid:CUR,rid,useOpts:[...a.use],free:[...a.free],freeReason:a.reason,...confirms});
+    if(r.need){if(confirm(r.message))return doAttach(rid,{...confirms,confirmDup:true});m.textContent='붙이지 않았습니다.';return;}
+    if(!r.ok)throw new Error(r.message);
+    toast(r.message);R.call=R.call||'통화함';R.res=R.res||'옵션 추가';
+    await refreshCard();
+  }catch(e){m.className='msg err';m.textContent=e.message;}
 }
 /* 차량·주소 추가 */
 let META=null;
@@ -442,10 +524,10 @@ function openAddAddr(){
 }
 function onBookChip(g,v){
   const n=Number(v);
-  if(g==='car'){B.carId=n;B.productId=null;B.mode=(CARD.booking.cars.find((c)=>c.id===n)?.tickets||0)>0?'ticket':'postpaid';loadSlots();return;}
+  if(g==='car'){B.carId=n;B.productId=null;[...B.free].filter((id)=>id>=3973&&id<=3979).forEach((id)=>B.free.delete(id));B.mode=(CARD.booking.cars.find((c)=>c.id===n)?.tickets||0)>0?'ticket':'postpaid';loadSlots();return;}
   if(g==='addr'){B.addressId=n;loadSlots();return;}
   if(g==='mode'){B.mode=v;B.productId=null;loadSlots();return;}
-  if(g==='prod'){B.productId=n;loadSlots();return;}
+  if(g==='prod'){B.productId=n;const pn=B.products.find((x)=>x.productId===n)?.name||'';if(!/외부\s*만/.test(pn))[...B.free].filter((id)=>id>=3973&&id<=3979).forEach((id)=>B.free.delete(id));loadSlots();return;}
   if(g==='uopt'){B.useOpts.has(n)?B.useOpts.delete(n):B.useOpts.add(n);loadSlots();return;}
   if(g==='free'){B.free.has(n)?B.free.delete(n):B.free.add(n);loadSlots();return;}
   if(g==='lot'){saveLot(v);return;}
@@ -501,7 +583,7 @@ function renderResult(){
     <div><label class="step-label" for="again">다시 연락할 날 (고객이 말한 경우)</label><br><input type="date" id="again"></div>
     <div><label class="step-label" for="memo">메모 (고객이 한 말)</label><textarea id="memo" placeholder="예: 다음 주 출장이라 12/15 이후에 다시 연락 달라고 함"></textarea></div>
     <p class="msg" id="savemsg" role="status"></p>
-    <div class="save-row"><button class="save dark" id="save">저장하고 다음 고객</button><span class="sub">저장하면 시트 손정민 탭의 전화시점·통화 여부를 바꾸고 비고에 덧붙입니다. 시트에 따로 적지 않으셔도 됩니다</span></div>`;
+    <div class="save-row"><button class="save dark" id="save">저장하고 다음 고객</button><span class="sub">저장하면 시트 ${esc(LIST?.tab||'')} 탭의 전화시점·통화 여부를 바꾸고 비고에 덧붙입니다. 시트에 따로 적지 않으셔도 됩니다</span></div>`;
   el.querySelectorAll('[data-r]').forEach((b)=>b.onclick=()=>{
     const g=b.dataset.r,v=b.dataset.v;
     if(g==='call'){R.call=v;if(v!=='통화함')R.res=null;}
