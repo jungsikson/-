@@ -374,18 +374,26 @@ function renderPhotos(p,day){
 // 무료 옵션 목록: 외부만 세차면 이 차 티어의 '내부 세차 추가'를 맨 앞에
 function freeList(car,prodName){const xs=[...CARD.booking.free];if(car?.interior&&/외부\s*만/.test(prodName||''))xs.unshift(car.interior);return xs;}
 const chip=(g,v,label,on,extra='')=>`<button class="chip${extra}" data-g="${g}" data-v="${esc(v)}" aria-pressed="${!!on}">${label}</button>`;
-async function loadSlots(){
-  if(!B.carId||!B.addressId)return;
+// 버튼을 연달아 눌러도 마지막 한 번만 조회한다(12/3 부하 점검). 늦게 온 옛 응답은 버린다
+let SLOT_SEQ=0,SLOT_T=null;
+function loadSlots(){
+  if(!B.carId||!B.addressId)return Promise.resolve();
   B.loading=true;B.slot=null;renderBooking();
+  clearTimeout(SLOT_T);
+  return new Promise((res)=>{SLOT_T=setTimeout(()=>loadSlotsNow().then(res),300);});
+}
+async function loadSlotsNow(){
+  const seq=++SLOT_SEQ,who=CUR;
   try{
     const opt=[...B.useOpts].map((id)=>CARD.booking.optTickets.find((o)=>o.id===id)?.optionId).filter(Boolean);
     const r=await api('slots',{uid:CUR,carId:B.carId,addressId:B.addressId,productId:B.productId,mode:B.mode,optionIds:opt,freeProductIds:[...B.free],lastTechId:CARD.booking.lastTechId,from:B.from,days:B.days});
+    if(seq!==SLOT_SEQ||who!==CUR)return;
     B.products=r.products||[];B.slots=r.slots||[];B.minutes=r.minutes;B.zone=r.zone;B.serviceable=r.serviceable;B.err='';B.rFrom=r.from;B.rTo=r.to;
     if(!B.day||!B.slots.some((x)=>x.day===B.day))B.day=B.slots[0]?.day||null;
     if(!B.productId||!B.products.some((p)=>p.productId===B.productId)){
       const p=(B.mode==='ticket'?B.products.find((x)=>x.owned>0):null)||B.products.find((x)=>/외부\s*\+\s*내부/.test(x.name))||B.products[0];B.productId=p?.productId||null;
     }
-  }catch(e){B.err=e.message;B.slots=[];}
+  }catch(e){if(seq!==SLOT_SEQ||who!==CUR)return;B.err=e.message;B.slots=[];}
   B.loading=false;renderBooking();
 }
 function renderBooking(){
@@ -604,9 +612,11 @@ async function doSave(){
     const r=await api('save',{uid:CUR,call:R.call,result:R.res,basis:[...R.basis],offers:[...R.offers],memo:$('memo').value,again:$('again').value,rid:R.rid});
     if(!r.ok)throw new Error(r.message);
     R.saved=true;toast(r.message||'저장했습니다');
-    const done=CUR;await loadList();
+    // 다음 고객은 들고 있는 목록에서 바로 열고, 목록 새로 읽기는 뒤에서(12/3 저장 뒤 10초 대기 없앰)
+    const done=CUR;const me=LIST.items.find((x)=>x.uid===done);if(me){me.group='done';me.state=R.res||R.call;}
     const next=LIST.items.find((x)=>x.group==='now'&&x.uid!==done&&!x.lockedBy);
     if(next)openCustomer(next.uid);else{CUR=null;$('detail').innerHTML='<div class="panel empty">전화할 차례인 고객을 다 거셨습니다.</div>';}
+    loadList().catch(()=>{});
   }catch(e){b.disabled=false;m.className='msg err';m.textContent=e.message;}
 }
 
