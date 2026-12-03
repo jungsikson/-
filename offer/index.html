@@ -332,6 +332,7 @@ function renderBooking(){
     <div style="display:grid;gap:14px">
       <div><div class="step-label">차량</div><div class="chips">${bk.cars.map((x)=>chip('car',x.id,`${esc(x.label)}${x.tickets?` <small>세차권 ${x.tickets}장</small>`:''}`,x.id===B.carId)).join('')}</div></div>
       <div><div class="step-label">주소</div><div class="chips">${bk.addrs.map((x)=>chip('addr',x.id,`${esc(x.label)}${x.lot?` <small>${x.lot==='INDOOR'?'실내':x.lot==='OUTDOOR'?'야외':esc(x.lot)}</small>`:' <small>주차 빈칸</small>'}`,x.id===B.addressId)).join('')}</div></div>
+      <div><div class="step-label">주차 <small style="color:var(--meta)">겨울엔 실내로 확인돼야 10·12·14시 말고도 잡힙니다. 통화로 여쭤보고 눌러 주세요</small></div><div class="chips">${(()=>{const a=bk.addrs.find((x)=>x.id===B.addressId);return chip('lot','INDOOR','실내(지하)',a?.lot==='INDOOR')+chip('lot','OUTDOOR','야외',a?.lot==='OUTDOOR')+(a&&!a.lot?' <span class="sub" style="align-self:center">지금 빈칸</span>':'');})()}</div></div>
       <div><div class="step-label">결제</div><div class="chips">${chip('mode','ticket','세차권 차감',B.mode==='ticket')}${chip('mode','postpaid','후불(세차 뒤 결제)',B.mode==='postpaid')}</div></div>
       <div><div class="step-label">세차 종류</div><div class="chips">${B.products.map((x)=>chip('prod',x.productId,`${esc(x.name)} <small>${B.mode==='ticket'?(x.owned?`세차권 ${x.owned}장`:'세차권 없음'):x.price.toLocaleString()+'원'}</small>`,x.productId===B.productId)).join('')||'<span class="sub">불러오는 중…</span>'}</div></div>
       <div><div class="step-label">옵션: 가진 옵션권 쓰기</div><div class="chips">${bk.optTickets.length?bk.optTickets.map((o)=>chip('uopt',o.id,`${esc(o.name)} <small>${o.n}장</small>`,B.useOpts.has(o.id))).join(''):'<span class="sub">가진 옵션권 없음</span>'}</div></div>
@@ -358,9 +359,17 @@ function onBookChip(g,v){
   if(g==='prod'){B.productId=n;loadSlots();return;}
   if(g==='uopt'){B.useOpts.has(n)?B.useOpts.delete(n):B.useOpts.add(n);loadSlots();return;}
   if(g==='free'){B.free.has(n)?B.free.delete(n):B.free.add(n);loadSlots();return;}
+  if(g==='lot'){saveLot(v);return;}
   if(g==='freason'){B.freeReason=v;}
   if(g==='slot'){B.slot=v;}
   renderBooking();
+}
+async function saveLot(lot){
+  const a=CARD.booking.addrs.find((x)=>x.id===B.addressId);if(!a||a.lot===lot)return;
+  const m=$('bookmsg');m.className='msg';m.textContent='주차 저장 중…';
+  try{const r=await api('parking',{uid:CUR,addressId:B.addressId,lot});
+    if(!r.ok)throw new Error(r.message);a.lot=lot;toast(r.message);loadSlots();
+  }catch(e){m.className='msg err';m.textContent=e.message;}
 }
 function applyOffer(o){
   const a=o.apply;if(!a)return;
