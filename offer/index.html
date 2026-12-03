@@ -142,17 +142,19 @@ textarea{width:100%;min-height:60px;resize:vertical}
 .lb img{max-width:94vw;max-height:90vh}
 .cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
 .cal .wd{font-size:12px;color:var(--meta);text-align:center;padding-bottom:2px}
-.cal button{all:unset;box-sizing:border-box;display:grid;gap:1px;justify-items:center;padding:6px 2px;border-radius:6px;border:1px solid var(--border);cursor:pointer;min-height:48px;text-align:center}
+.cal button{all:unset;box-sizing:border-box;display:grid;gap:1px;justify-items:center;align-content:center;padding:6px 2px;border-radius:8px;border:1px solid transparent;background:var(--ground);cursor:pointer;min-height:52px;text-align:center}
 .cal button:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
 .cal button .dn{font-size:14px;font-weight:600}
-.cal button .ds{font-size:12px;color:var(--good)}
-.cal button.no{background:var(--ground);cursor:default;border-color:transparent}
+.cal button .ds{font-size:12px;color:var(--ink-2)}
+.cal button.no{background:none;cursor:default}
 .cal button.no .dn{color:var(--meta);font-weight:400}
-.cal button.no .ds{color:var(--bad)}
-.cal button.out{visibility:hidden}
-.cal button.fit .ds{font-weight:700}
-.cal button[aria-pressed="true"]{background:var(--ink);border-color:var(--ink)}
-.cal button[aria-pressed="true"] .dn,.cal button[aria-pressed="true"] .ds{color:var(--surface)}
+.cal button.no .ds{display:none}
+.cal button.out{background:none;cursor:default}
+.cal button.out .dn{color:var(--control);font-weight:400}
+.cal .wd.sun,.cal .wd.sat{color:var(--bad)}
+.cal button.fit .ds{font-weight:700;color:var(--ink)}
+.cal button[aria-pressed="true"]{background:var(--orange-soft);border-color:var(--orange)}
+.cal button[aria-pressed="true"] .dn,.cal button[aria-pressed="true"] .ds{color:var(--orange)}
 .cal .mo{grid-column:1/-1;font-size:13px;font-weight:600;padding:6px 0 0}
 .carline{padding:6px 0;border-top:1px solid var(--rule)}
 .carline:first-child{border-top:0;padding-top:0}
@@ -398,7 +400,7 @@ function renderBooking(){
     :`<b>후불로 잡기</b><span class="sub">${ownedAny.length?`세차권이 있는데 후불로 잡습니다(${ownedAny.map((x)=>esc(x.name)+' '+x.owned+'장').join(', ')}). 잡을 때 한 번 더 묻습니다`:'세차권 없음 → 세차 끝나고 결제'}</span>`;
   const byDay={}; B.slots.forEach((s)=>{(byDay[s.day]=byDay[s.day]||[]).push(s);});
   const slotsHtml=B.loading?'<span class="sub">빈 시간 불러오는 중…</span>':B.err?`<span class="sub err">${esc(B.err)}</span>`:!B.serviceable?'<span class="sub err">이 주소는 지금 서비스 지역이 아닙니다</span>':calHtml(byDay,bk.lastTechId)+
-    (B.day&&byDay[B.day]?`<div class="daygrp" style="margin-top:10px"><span class="d">${dayLabel(B.day)}</span><div class="chips">${byDay[B.day].map((s)=>{const k=s.startAt+'|'+s.detailerId;const last=s.detailerId===bk.lastTechId;return chip('slot',k,`${s.hm} <small>${esc(s.tech)}${last?' · 지난 담당':''}</small>`,B.slot===k,last?' fit':'');}).join('')}</div></div>`
+    (B.day&&byDay[B.day]?`<div class="step-label" style="margin:12px 0 6px">${+B.day.slice(5,7)}월 ${+B.day.slice(8,10)}일 ${WD[new Date(B.day+'T00:00:00Z').getUTCDay()]}요일</div><div class="daygrp"><span class="d">시간</span><div class="chips">${byDay[B.day].map((s)=>{const k=s.startAt+'|'+s.detailerId;const last=s.detailerId===bk.lastTechId;return chip('slot',k,`${s.hm} <small>${esc(s.tech)}${last?' · 지난 담당':''}</small>`,B.slot===k,last?' fit':'');}).join('')}</div></div>`
     :`<p class="sub" style="margin-top:8px">${Object.keys(byDay).length?'날짜를 누르면 그날 시간이 나옵니다':'이 5주엔 빈 시간이 없습니다. 다음 5주를 보세요'}</p>`);
   el.innerHTML=`<h3>예약 잡기 <small>잡으면 바로 들어가고 고객에게 확정 알림톡이 갑니다</small></h3>
     <div class="why-left calm" style="margin-bottom:14px">${head}</div>
@@ -412,7 +414,7 @@ function renderBooking(){
       <div><div class="step-label">옵션: 무료로 붙이기 <small style="color:var(--meta)">괄호는 원래 가격</small></div><div class="chips">${freeList(car,p?.name).map((o)=>chip('free',o.id,`${esc(o.name)} <small>${o.price?Number(o.price).toLocaleString()+'원':''}</small>`,B.free.has(o.id))).join('')}</div>
         ${B.free.size?`<div class="step-label" style="margin-top:8px">무료 사유 (꼭 골라 주세요)</div><div class="chips">${['재방문 감사','불편 사과','빈 자리 채움','첫 체험'].map((x)=>chip('freason',x,x,B.freeReason===x)).join('')}</div>`:''}
         <p class="tip">유료 옵션(후불)·세차권+차액은 아직 이 화면에서 못 붙입니다. 필요하면 메모에 적고 운영에 요청해 주세요. 외부만 세차를 고르면 '내부 세차 추가'가 무료 목록 맨 앞에 나옵니다.</p></div>
-      <div><div class="step-label">날짜·시간 <small style="color:var(--meta)">5주 달력 · 회색 '불가'는 빈 시간 없는 날 · 굵은 숫자는 지난 담당 가능${B.minutes?` · ${B.minutes}분 기준`:''}</small></div>${slotsHtml}
+      <div><div class="step-label">날짜·시간 <small style="color:var(--meta)">5주 달력 · 회색 숫자는 빈 시간 없는 날 · ★는 지난 담당 가능${B.minutes?` · ${B.minutes}분 기준`:''}</small></div>${slotsHtml}
         <div class="chips" style="margin-top:6px"><button class="btn" id="prevw" ${!B.from?'disabled':''}>← 앞 5주</button><button class="btn" id="nextw">다음 5주 →</button></div></div>
       <div><label class="step-label" for="bmemo">테크니션에게 남길 말</label><textarea id="bmemo" placeholder="예: 공기압 42로 맞춰 달라고 하심">${esc(B.memo)}</textarea></div>
       <p class="msg" id="bookmsg" role="status"></p>
@@ -429,15 +431,15 @@ function renderBooking(){
 /* 5주 달력: 월요일부터. 빈 시간 없는 날은 '불가' */
 function calHtml(byDay,lastId){
   const from=B.rFrom,to=B.rTo;if(!from||!to)return '';
-  const d0=new Date(from+'T00:00:00Z');const start=new Date(d0.getTime()-((d0.getUTCDay()+6)%7)*864e5);
-  let html='<div class="cal">'+'월화수목금토일'.split('').map((w)=>`<span class="wd">${w}</span>`).join('');
+  const d0=new Date(from+'T00:00:00Z');const start=new Date(d0.getTime()-d0.getUTCDay()*864e5);
+  let html='<div class="cal">'+'일월화수목금토'.split('').map((w,i)=>`<span class="wd${i===0?' sun':i===6?' sat':''}">${w}</span>`).join('');
   for(let t=start.getTime();;t+=864e5){
-    const d=new Date(t).toISOString().slice(0,10);if(d>to&&new Date(t).getUTCDay()===1)break;
-    if(d<from||d>to){html+=`<button class="out" tabindex="-1" aria-hidden="true"></button>`;continue;}
+    const d=new Date(t).toISOString().slice(0,10);if(d>to&&new Date(t).getUTCDay()===0)break;
+    if(d<from||d>to){html+=`<button class="out" tabindex="-1" aria-hidden="true"><span class="dn">${+d.slice(8,10)}</span></button>`;continue;}
     const xs=byDay[d]||[];const n=new Set(xs.map((x)=>x.hm)).size;const fit=xs.some((x)=>x.detailerId===lastId);
     const md=+d.slice(8,10)===1||d===from?`${+d.slice(5,7)}/${+d.slice(8,10)}`:String(+d.slice(8,10));
-    html+=xs.length?`<button data-day="${d}" class="${fit?'fit':''}" aria-pressed="${B.day===d}" aria-label="${dayLabel(d)} 가능 ${n}개 시간"><span class="dn">${md}</span><span class="ds">${n}개${fit?' ·담당':''}</span></button>`
-      :`<button data-day="${d}" class="no" aria-disabled="true" aria-label="${dayLabel(d)} 불가"><span class="dn">${md}</span><span class="ds">불가</span></button>`;
+    html+=xs.length?`<button data-day="${d}" class="${fit?'fit':''}" aria-pressed="${B.day===d}" aria-label="${dayLabel(d)} 가능 ${n}개 시간"><span class="dn">${md}</span><span class="ds">${n}개${fit?' ★':''}</span></button>`
+      :`<button data-day="${d}" class="no" aria-disabled="true" aria-label="${dayLabel(d)} 불가"><span class="dn">${md}</span><span class="ds"></span></button>`;
   }
   return html+'</div>';
 }
