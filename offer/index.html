@@ -1,0 +1,453 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>영업 전화</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
+<style>
+:root{
+  --orange:#FE5B1B; --orange-soft:#FFE9DF;
+  --ink:#2F3238; --ink-2:#5B5F66; --meta:#6B6F76;
+  --border:#E6E8EB; --rule:#F0F1F3; --control:#D1D5DB;
+  --surface:#FFFFFF; --ground:#F5F7FA; --active:#ECEEF1;
+  --good:#1B7A45; --good-bg:#E3F5EA; --warn:#9A5200; --warn-bg:#FFF4E0; --bad:#B4322A; --bad-bg:#FDECEA;
+  --font:"Pretendard","Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){:root{
+  --orange:#FF6B2E; --orange-soft:#3A2418;
+  --ink:#F2F3F5; --ink-2:#B9BCC2; --meta:#9A9EA5;
+  --border:#33363C; --rule:#2A2D32; --control:#4A4E55;
+  --surface:#24262B; --ground:#1A1B1F; --active:#33363C;
+  --good:#5BC98A; --good-bg:#1C2E23; --warn:#F0A64A; --warn-bg:#33281A; --bad:#F07A70; --bad-bg:#3A2222;
+  color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--ground);color:var(--ink);font-family:var(--font);font-size:14px;line-height:1.55;word-break:keep-all;overflow-wrap:anywhere}
+.num{font-variant-numeric:tabular-nums}
+.wrap{max-width:1280px;margin:0 auto;padding-block:20px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.top{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 16px;margin-bottom:16px}
+.top h1{font-size:20px;font-weight:700;margin:0}
+.top .scope{color:var(--ink-2)}
+.tabs{display:flex;gap:4px;margin-left:auto;align-items:center}
+.tabs button{font:inherit;border:0;background:none;color:var(--ink-2);padding:6px 12px;border-radius:6px;cursor:pointer}
+.tabs button[aria-selected="true"]{background:var(--active);color:var(--ink);font-weight:600}
+.grid{display:grid;grid-template-columns:300px minmax(0,1fr);gap:16px;align-items:start}
+.panel{background:var(--surface);border:1px solid var(--border);border-radius:8px}
+.queue-panel{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}
+.queue-head{padding:14px 16px 6px;display:flex;justify-content:space-between;align-items:baseline}
+.queue-head b{font-size:16px}
+.progress{font-size:12px;color:var(--meta)}
+.search{margin:4px 16px 4px;width:calc(100% - 32px);font:inherit;border:1px solid var(--control);border-radius:8px;padding:6px 10px;background:var(--surface);color:var(--ink)}
+.queue-group{font-size:12px;color:var(--meta);padding:10px 18px 4px}
+.queue{list-style:none;margin:0;padding:0 8px 8px}
+.queue li button{all:unset;box-sizing:border-box;display:grid;grid-template-columns:1fr auto;gap:2px 8px;width:100%;padding:10px;border-radius:6px;cursor:pointer}
+.queue li button:hover{background:var(--ground)}
+.queue li button:focus-visible{outline:2px solid var(--ink);outline-offset:-2px}
+.queue li button[aria-current="true"]{background:var(--active)}
+.queue li button[data-locked="true"]{opacity:.6;cursor:not-allowed}
+.q-name{font-weight:600}
+.q-sub{grid-column:1/-1;font-size:12px;color:var(--meta)}
+.q-state{font-size:12px;color:var(--ink-2);text-align:right}
+.q-state.lock{color:var(--warn)}
+.more-btn{font:inherit;font-size:12px;border:0;background:none;color:var(--ink-2);padding:4px 18px 10px;cursor:pointer}
+.detail{display:grid;gap:16px}
+.who{padding:18px 20px;display:grid;gap:10px}
+.who-row{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px}
+.who h2{font-size:20px;margin:0;font-weight:700}
+.phone{font-size:16px;font-weight:600}
+.btn{font:inherit;font-size:12px;border:1px solid var(--control);background:var(--surface);color:var(--ink);border-radius:6px;padding:3px 9px;cursor:pointer;text-decoration:none}
+.btn:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.facts{display:flex;flex-wrap:wrap;gap:4px 16px;color:var(--ink-2)}
+.flags{display:flex;flex-wrap:wrap;gap:6px}
+.flag{flex:none;white-space:nowrap;font-size:12px;font-weight:500;padding:3px 8px;border-radius:4px}
+.flag.warn{background:var(--warn-bg);color:var(--warn)} .flag.bad{background:var(--bad-bg);color:var(--bad)} .flag.ok{background:var(--good-bg);color:var(--good)}
+.summary{border-top:1px solid var(--rule);padding-top:10px;display:grid;gap:6px}
+.summary .line{font-size:15px;font-weight:600}
+.summary .first::before{content:"첫 마디  ";font-size:12px;color:var(--meta);font-weight:400}
+.cols{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:16px;align-items:start}
+.stack{display:grid;gap:16px}
+.sec{padding:16px 20px}
+.sec h3{font-size:16px;margin:0 0 12px;font-weight:600;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.sec h3 small{font-size:12px;color:var(--meta);font-weight:400}
+.why-left{border-left:3px solid var(--bad);padding-left:12px}
+.why-left.calm{border-left-color:var(--control)}
+.offer{display:grid;gap:4px;padding:12px 0;border-top:1px solid var(--rule)}
+.offer:first-of-type{border-top:0;padding-top:0}
+.offer .o-title{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.offer .o-name{font-size:16px;font-weight:600}
+.offer.lead .o-name{font-size:18px}
+.offer .o-rank{font-size:12px;color:var(--meta)}
+.offer.lead{border-left:3px solid var(--orange);padding-left:12px;margin-left:-15px}
+.o-why{color:var(--ink-2)}
+.o-say{background:var(--ground);border-radius:6px;padding:8px 10px}
+.o-say::before{content:"이렇게 꺼내기  ";font-size:12px;color:var(--meta)}
+.tag{flex:none;white-space:nowrap;font-size:12px;padding:1px 6px;border-radius:4px;background:var(--warn-bg);color:var(--warn)}
+.tip{font-size:12px;color:var(--meta);margin:10px 0 0}
+dl.kv{display:grid;grid-template-columns:104px minmax(0,1fr);gap:7px 12px;margin:0}
+dl.kv dt{color:var(--meta)} dl.kv dd{margin:0}
+.sub{display:block;font-size:12px;color:var(--meta)}
+table{width:100%;border-collapse:collapse}
+th{font-size:12px;color:var(--meta);font-weight:400;text-align:left;padding:0 0 6px}
+td{padding:7px 0;border-top:1px solid var(--rule);vertical-align:top}
+td.r,th.r{text-align:right}
+.tl{list-style:none;margin:0;padding:0}
+.tl li{display:grid;grid-template-columns:76px minmax(0,1fr);gap:10px;padding:7px 0;border-top:1px solid var(--rule)}
+.tl li:first-child{border-top:0;padding-top:0}
+.tl .d{color:var(--meta);font-size:12px}
+details.more summary{cursor:pointer;color:var(--ink-2);font-size:13px;padding:4px 0}
+details.more[open] summary{margin-bottom:10px}
+.result{padding:16px 20px;display:grid;gap:14px}
+.step-label{font-size:13px;color:var(--ink-2);margin-bottom:6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font:inherit;font-size:14px;min-height:36px;border:1px solid var(--control);background:var(--surface);color:var(--ink);border-radius:999px;padding:6px 14px;cursor:pointer}
+.chip:hover{border-color:var(--ink-2)}
+.chip:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+.chip.fit{font-weight:700}
+.chip small{font-size:12px;opacity:.75}
+.daygrp{display:grid;grid-template-columns:76px minmax(0,1fr);gap:6px 10px;align-items:start;margin-bottom:6px}
+.daygrp .d{font-size:13px;color:var(--ink-2);padding-top:8px}
+textarea,input[type=date],select{font:inherit;border:1px solid var(--control);border-radius:8px;padding:8px 10px;background:var(--surface);color:var(--ink)}
+textarea{width:100%;min-height:60px;resize:vertical}
+.save-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.save{font:inherit;font-weight:600;font-size:15px;min-height:42px;padding:8px 20px;border:0;border-radius:8px;background:var(--orange);color:#fff;cursor:pointer}
+.save.dark{background:var(--ink);color:var(--surface)}
+.save:disabled{background:var(--active);color:var(--meta);cursor:not-allowed}
+.msg{font-size:13px}
+.msg.ok{color:var(--good)} .msg.err{color:var(--bad)}
+.stats{display:grid;gap:16px}
+.stat-strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.stat-strip div{padding:14px 20px;border-left:1px solid var(--border)}
+.stat-strip div:first-child{border-left:0}
+.stat-strip span{display:block;font-size:12px;color:var(--meta)}
+.stat-strip b{font-size:24px;font-weight:600}
+.gate{max-width:420px;margin:80px auto;padding:28px;text-align:left}
+.gate h1{font-size:20px;margin:0 0 8px}
+.err{color:var(--bad)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--surface);padding:10px 16px;border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.2);max-width:90vw;z-index:9}
+.back{display:none}
+.empty{padding:40px 20px;color:var(--meta)}
+@media (max-width:900px){.cols{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:720px){
+  .grid{grid-template-columns:minmax(0,1fr)}
+  .queue-panel{position:static;max-height:none}
+  .grid.show-detail .queue-panel{display:none}
+  .grid:not(.show-detail) .detail{display:none}
+  .back{display:inline-block;font:inherit;border:0;background:none;color:var(--ink-2);padding:4px 0;cursor:pointer}
+  .stat-strip{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .stat-strip div:nth-child(3){border-left:0}
+  .tabs{margin-left:0}
+  dl.kv{grid-template-columns:88px minmax(0,1fr)}
+}
+@media (prefers-reduced-motion:no-preference){.chip,.queue li button{transition:background .12s,border-color .12s}}
+</style>
+</head>
+<body>
+<div class="panel gate" id="gate" hidden>
+  <h1>영업 전화</h1>
+  <p>회사 구글 계정(@thetrive.com)으로 로그인해 주세요.</p>
+  <p class="err" id="gerr" hidden></p>
+  <button class="save" id="login">구글로 로그인</button>
+</div>
+
+<div class="wrap" id="app" hidden>
+  <div class="top">
+    <h1>영업 전화</h1>
+    <span class="scope" id="scope"></span>
+    <div class="tabs" role="tablist">
+      <button role="tab" id="tab-call" aria-selected="true">전화</button>
+      <button role="tab" id="tab-stats" aria-selected="false">기록·통계</button>
+      <button class="btn" id="logout">로그아웃</button>
+    </div>
+  </div>
+  <section id="view-call">
+    <div class="grid" id="grid">
+      <aside class="panel queue-panel" aria-label="전화할 고객">
+        <div class="queue-head"><b>목록</b><span class="progress num" id="progress"></span></div>
+        <input class="search" id="search" type="search" placeholder="이름으로 찾기" aria-label="이름으로 찾기">
+        <div id="queue"><p class="empty">불러오는 중…</p></div>
+      </aside>
+      <div class="detail" id="detail"><div class="panel empty">왼쪽 목록에서 고객을 고르면 정보와 제안이 나옵니다. 위에서부터 차례로 거시면 됩니다.</div></div>
+    </div>
+  </section>
+  <section id="view-stats" hidden><div class="stats" id="stats"></div></section>
+</div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+const API='https://tzxsjwkahzosmvmvpxxc.supabase.co/functions/v1/sales-offer';
+const SB=window.supabase.createClient('https://tzxsjwkahzosmvmvpxxc.supabase.co','sb_publishable_fmSMAvC9DqvA9EG41fC2HA_Qb_SpMOJ',{auth:{flowType:'pkce',detectSessionInUrl:true,persistSession:true,autoRefreshToken:true}});
+const $=(id)=>document.getElementById(id);
+const esc=(s)=>String(s??'').replace(/[&<>"']/g,(c)=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const WD='일월화수목금토';
+const dayLabel=(d)=>{const [y,m,dd]=d.split('-').map(Number);return `${m}/${dd}(${WD[new Date(Date.UTC(y,m-1,dd)).getUTCDay()]})`;};
+let LIST=null, CUR=null, CARD=null, B=null, SHOW={now:60,later:30,last:30,booked:20,done:20}, FILTER='';
+const R={call:null,res:null,basis:new Set(),offers:new Set(),rid:null};
+
+async function token(){const {data}=await SB.auth.getSession();return data.session?.access_token||'';}
+async function api(action,extra={}){
+  const r=await fetch(API,{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+await token()},body:JSON.stringify({action,...extra})});
+  const j=await r.json().catch(()=>({error:'응답을 읽지 못했습니다'}));
+  if(!r.ok&&j.error)throw new Error(j.error);
+  return j;
+}
+function toast(t){const e=$('toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,4000);}
+function showGate(msg){$('app').hidden=true;$('gate').hidden=false;$('gerr').hidden=!msg;$('gerr').textContent=msg||'';}
+$('login').onclick=()=>SB.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname,queryParams:{hd:'thetrive.com',prompt:'select_account'}}});
+$('logout').onclick=async()=>{await SB.auth.signOut();showGate();};
+
+/* ── 목록 ── */
+const GROUPS=[['now',''],['later','뒤로 미룸 · 최근 연락받음'],['last','맨 뒤 · 만료 안내 진행 중'],['booked','이미 예약 있음'],['done','끝남']];
+async function loadList(){
+  LIST=await api('list');
+  $('scope').textContent=`${LIST.tab} 탭 · ${LIST.me.name}님`;
+  const c=LIST.counts;
+  $('progress').textContent=`오늘 ${LIST.todayCalls}통 · 남은 ${c.now||0}명`;
+  renderQueue();
+}
+function renderQueue(){
+  if(!LIST)return;
+  const f=FILTER.trim();
+  $('queue').innerHTML=GROUPS.map(([g,label])=>{
+    let xs=LIST.items.filter((x)=>x.group===g&&(!f||String(x.name).includes(f)));
+    if(!xs.length)return '';
+    const total=xs.length; xs=xs.slice(0,f?200:SHOW[g]);
+    return (label?`<div class="queue-group">${label} <span class="num">${total}</span></div>`:`<div class="queue-group">전화할 차례 <span class="num">${total}</span></div>`)+'<ul class="queue">'+xs.map((x)=>{
+      const locked=!!x.lockedBy;
+      const st=locked?`<span class="q-state lock">${esc(x.lockedBy)} 통화 중</span>`:`<span class="q-state">${esc(x.state)}</span>`;
+      const sub=x.reason||`${x.area}${x.days!==null?` · 마지막 세차 ${x.days}일 전`:''}`;
+      return `<li><button aria-current="${CUR===x.uid}" data-uid="${x.uid}" data-locked="${locked}"><span class="q-name">${esc(x.name)}</span>${st}<span class="q-sub">${esc(sub)}</span></button></li>`;
+    }).join('')+'</ul>'+(total>xs.length?`<button class="more-btn" data-more="${g}">${total-xs.length}명 더 보기</button>`:'');
+  }).join('')||'<p class="empty">목록이 비어 있습니다.</p>';
+}
+$('search').addEventListener('input',(e)=>{FILTER=e.target.value;renderQueue();});
+$('queue').addEventListener('click',(e)=>{
+  const mb=e.target.closest('[data-more]'); if(mb){SHOW[mb.dataset.more]+=60;renderQueue();return;}
+  const b=e.target.closest('button[data-uid]'); if(!b||b.dataset.locked==='true')return;
+  openCustomer(Number(b.dataset.uid));
+});
+
+/* ── 고객 열기 ── */
+async function openCustomer(uid){
+  if(CUR&&CUR!==uid&&!R.saved)api('unlock',{uid:CUR}).catch(()=>{});
+  CUR=uid;Object.assign(R,{call:null,res:null,basis:new Set(),offers:new Set(),rid:null,saved:false});
+  renderQueue();$('grid').classList.add('show-detail');
+  $('detail').innerHTML='<div class="panel empty">고객 정보를 불러오는 중…</div>';
+  try{
+    CARD=await api('card',{uid});
+    if(CARD.error)throw new Error(CARD.error);
+  }catch(e){$('detail').innerHTML=`<div><button class="back" id="back">← 목록</button></div><div class="panel empty err">${esc(e.message)}</div>`;$('back').onclick=()=>$('grid').classList.remove('show-detail');return;}
+  const bk=CARD.booking;
+  B={carId:bk.cars[0]?.id||null,addressId:bk.addrs[0]?.id||null,productId:null,mode:null,slot:null,useOpts:new Set(),free:new Set(),freeReason:'',memo:'',products:[],slots:[],loading:false,days:7,from:null};
+  const firstTicket=bk.cars.find((c)=>c.tickets>0); if(firstTicket)B.carId=firstTicket.id;
+  B.mode=(bk.cars.find((c)=>c.id===B.carId)?.tickets||0)>0?'ticket':'postpaid';
+  renderDetail();
+  if(B.carId&&B.addressId)loadSlots();
+}
+
+function kv(k,v){return v?`<dt>${k}</dt><dd>${v}</dd>`:'';}
+function renderDetail(){
+  const c=CARD,f=c.info;
+  const offers=c.offers.map((o,i)=>`<div class="offer${i===0?' lead':''}">
+    <div class="o-title"><span class="o-rank">${i+1}순위</span><span class="o-name">${esc(o.name)}</span>${o.product?'':'<span class="tag">상품 확인 필요</span>'}</div>
+    <div class="o-why">${esc(o.why)}</div><div class="o-say">${esc(o.say)}</div>
+    ${o.apply&&c.booking.cars.length?`<div><button class="btn" data-apply="${i}">이 제안으로 예약 칸 채우기</button></div>`:''}</div>`).join('')||'<p class="sub">이력·차량으로 고를 제안이 없습니다. 평소 받던 세차로 여쭤봐 주세요.</p>';
+  const h=c.hold, row=(a,b,cc)=>`<li><span class="d num">${esc(a)}</span><span>${esc(b)}<span class="sub">${esc(cc||'')}</span></span></li>`;
+  const holdHtml=`<div class="panel sec"><h3>가진 것 <small>지금 DB 기준</small></h3>
+    <div class="step-label">세차권</div>${h.wash.length?`<ul class="tl">${h.wash.map((w)=>row(w.n+'장',w.name,`${w.car}${w.ends?' · '+w.ends+' 끝남':''}`)).join('')}</ul>`:'<span class="sub">없음</span>'}
+    ${f.ticketDiff?`<p class="tip" style="color:var(--warn);margin:6px 0 0">${esc(f.ticketDiff)}</p>`:''}
+    <div class="step-label" style="margin-top:12px">옵션권</div>${h.opt.length?`<ul class="tl">${h.opt.map((o)=>row(o.n+'장',o.name,o.ends?o.ends+' 끝남':'')).join('')}</ul>`:'<span class="sub">없음</span>'}
+    <div class="step-label" style="margin-top:12px">포인트</div>${h.point?`<ul class="tl">${row(h.point.left.toLocaleString()+'P','포인트',h.point.ends?h.point.ends+' 끝남':'')}</ul><p class="tip" style="margin:6px 0 0">포인트는 이 화면 예약에서 못 씁니다. 고객 앱 결제 때 쓰도록 안내만 해 주세요.</p>`:'<span class="sub">없음</span>'}</div>`;
+  const why=c.why?`<div class="panel sec"><h3>왜 끊겼나 <small>${esc(c.why.src)}</small></h3><div class="why-left${c.why.bad?'':' calm'}">${esc(c.why.text)}</div></div>`:'';
+  const contacts=c.contacts.length||f.follow.length?`<ul class="tl">${c.contacts.map((x)=>`<li><span class="d num">${esc(String(x.at).slice(5,16))}</span><span>${esc(x.kind)}<span class="sub">${esc(x.text)}</span></span></li>`).join('')}${f.follow.map((x)=>`<li><span class="d">만료 안내</span><span>${esc(x)}</span></li>`).join('')}</ul>`:'<span class="sub">최근 연락 없음</span>';
+  const hist=c.history.map((x)=>`<tr><td class="num">${x.day}</td><td>${esc(x.svc)}<span class="sub">${esc(x.opts||'옵션 없음')} · ${esc(x.pay)}</span></td><td class="r">${esc(x.tech)}${x.score?` ★${x.score}`:''}</td></tr>`).join('');
+  const fut=c.future.length?`<div class="panel sec"><h3>잡혀 있는 예약</h3><ul class="tl">${c.future.map((x)=>`<li><span class="d num">${esc(x.kst.slice(5))}</span><span>${esc(x.tech)}<span class="sub">${esc(x.opts||'옵션 없음')}</span></span></li>`).join('')}</ul><p class="tip">이 예약을 고치거나 옵션을 붙이는 건 지금은 어드민에서 합니다.</p></div>`:'';
+  $('detail').innerHTML=`
+    <div><button class="back" id="back">← 목록</button></div>
+    <div class="panel who">
+      <div class="who-row"><h2>${esc(c.name)} 고객님</h2><a class="phone num" href="tel:${esc(c.phone.replace(/-/g,''))}">${esc(c.phone)}</a><button class="btn" id="copy">번호 복사</button><a class="btn" href="${esc(c.adminUrl)}" target="_blank" rel="noopener">어드민에서 열기</a></div>
+      <div class="facts"><span>${esc(c.area)} · ${esc(c.zone)}</span>${c.sinceDays!==null?`<span>마지막 세차 ${c.sinceDays}일 전</span>`:''}<span>${esc(f.cars[0]||'')}</span></div>
+      ${c.flags.length?`<div class="flags">${c.flags.map((x)=>`<span class="flag ${x[0]}">${esc(x[1])}</span>`).join('')}</div>`:''}
+      <div class="summary"><div class="line">${esc(c.line)}</div>${c.first?`<div class="first">${esc(c.first)}</div>`:''}</div>
+    </div>
+    <div class="cols">
+      <div class="stack">
+        ${why}
+        <div class="panel sec"><h3>이렇게 제안해 보세요 <small>가진 것·이력·차량·계절로 고름</small></h3>
+          ${c.soon.length?`<p class="tip" style="color:var(--warn);margin:0 0 12px">곧 사라지는 것: ${c.soon.map(esc).join(' / ')}</p>`:''}${offers}</div>
+        <div class="panel sec" id="booking"></div>
+      </div>
+      <div class="stack">
+        ${holdHtml}
+        ${fut}
+        <div class="panel sec"><h3>최근 연락 <small>영업 전화·시트·동계·상담·알림톡</small></h3>${contacts}</div>
+        <div class="panel sec"><h3>고객 정보</h3>
+          <dl class="kv">${kv('세차',`<span class="num">${esc(f.count)}</span><span class="sub">${esc(f.cycle)}</span>`)}${kv('지난 담당',esc(f.lastTech))}${kv('리뷰',esc(f.review))}${kv('주차',esc(f.parking))}${kv('구독',esc(f.sub))}${kv('시트 비고',esc(f.sheetNote))}</dl>
+          <details class="more"><summary>더 보기: 차량·유입·광고</summary><dl class="kv">${kv('차량',f.cars.map(esc).join('<br>'))}${kv('유입',esc(f.source))}${kv('광고 수신',esc(f.ad))}</dl></details>
+        </div>
+        <div class="panel sec"><h3>최근 세차 <small>${c.history.length}건 · 담당과 별점</small></h3>
+          ${hist?`<table><thead><tr><th>날짜</th><th>종류 · 옵션</th><th class="r">담당</th></tr></thead><tbody>${hist}</tbody></table>`:'<span class="sub">완료한 세차 없음</span>'}</div>
+      </div>
+    </div>
+    <div class="panel result" id="result"></div>`;
+  $('back').onclick=()=>$('grid').classList.remove('show-detail');
+  $('copy').onclick=async(e)=>{try{await navigator.clipboard.writeText(c.phone);e.target.textContent='복사됨';}catch{e.target.textContent=c.phone;}};
+  document.querySelectorAll('[data-apply]').forEach((b)=>b.onclick=()=>applyOffer(c.offers[+b.dataset.apply]));
+  renderBooking();renderResult();
+}
+
+/* ── 예약 칸 ── */
+const chip=(g,v,label,on,extra='')=>`<button class="chip${extra}" data-g="${g}" data-v="${esc(v)}" aria-pressed="${!!on}">${label}</button>`;
+async function loadSlots(){
+  if(!B.carId||!B.addressId)return;
+  B.loading=true;B.slot=null;renderBooking();
+  try{
+    const opt=[...B.useOpts].map((id)=>CARD.booking.optTickets.find((o)=>o.id===id)?.optionId).filter(Boolean);
+    const r=await api('slots',{uid:CUR,carId:B.carId,addressId:B.addressId,productId:B.productId,mode:B.mode,optionIds:opt,freeProductIds:[...B.free],lastTechId:CARD.booking.lastTechId,from:B.from,days:B.days});
+    B.products=r.products||[];B.slots=r.slots||[];B.minutes=r.minutes;B.zone=r.zone;B.serviceable=r.serviceable;B.err='';
+    if(!B.productId||!B.products.some((p)=>p.productId===B.productId)){
+      const p=(B.mode==='ticket'?B.products.find((x)=>x.owned>0):null)||B.products.find((x)=>/외부\s*\+\s*내부/.test(x.name))||B.products[0];B.productId=p?.productId||null;
+    }
+  }catch(e){B.err=e.message;B.slots=[];}
+  B.loading=false;renderBooking();
+}
+function renderBooking(){
+  const el=$('booking'); if(!el||!B)return;
+  const bk=CARD.booking;
+  if(!bk.cars.length||!bk.addrs.length){el.innerHTML='<h3>예약 잡기</h3><p class="sub">등록된 차량이나 주소가 없어 이 화면에서 잡을 수 없습니다. 어드민에서 차량·주소를 먼저 넣어 주세요.</p>';return;}
+  const car=bk.cars.find((x)=>x.id===B.carId);
+  const p=B.products.find((x)=>x.productId===B.productId);
+  const ownedAny=B.products.filter((x)=>x.owned>0);
+  const head=B.mode==='ticket'?`<b>세차권으로 잡기</b><span class="sub">${esc(car?.label||'')}에 세차권 ${ownedAny.map((x)=>`${esc(x.name)} ${x.owned}장`).join(', ')||'확인 중'} → 결제 없이 예약</span>`
+    :`<b>후불로 잡기</b><span class="sub">${ownedAny.length?`세차권이 있는데 후불로 잡습니다(${ownedAny.map((x)=>esc(x.name)+' '+x.owned+'장').join(', ')}). 잡을 때 한 번 더 묻습니다`:'세차권 없음 → 세차 끝나고 결제'}</span>`;
+  const byDay={}; B.slots.forEach((s)=>{(byDay[s.day]=byDay[s.day]||[]).push(s);});
+  const slotsHtml=B.loading?'<span class="sub">빈 시간 불러오는 중…</span>':B.err?`<span class="sub err">${esc(B.err)}</span>`:!B.serviceable?'<span class="sub err">이 주소는 지금 서비스 지역이 아닙니다</span>':
+    Object.keys(byDay).length?Object.entries(byDay).map(([d,xs])=>`<div class="daygrp"><span class="d">${dayLabel(d)}</span><div class="chips">${xs.map((s)=>{const k=s.startAt+'|'+s.detailerId;const last=s.detailerId===bk.lastTechId;return chip('slot',k,`${s.hm} <small>${esc(s.tech)}${last?' · 지난 담당':''}</small>`,B.slot===k,last?' fit':'');}).join('')}</div></div>`).join(''):'<span class="sub">이 기간엔 빈 시간이 없습니다. 다음 주를 보세요.</span>';
+  el.innerHTML=`<h3>예약 잡기 <small>잡으면 바로 들어가고 고객에게 확정 알림톡이 갑니다</small></h3>
+    <div class="why-left calm" style="margin-bottom:14px">${head}</div>
+    <div style="display:grid;gap:14px">
+      <div><div class="step-label">차량</div><div class="chips">${bk.cars.map((x)=>chip('car',x.id,`${esc(x.label)}${x.tickets?` <small>세차권 ${x.tickets}장</small>`:''}`,x.id===B.carId)).join('')}</div></div>
+      <div><div class="step-label">주소</div><div class="chips">${bk.addrs.map((x)=>chip('addr',x.id,`${esc(x.label)}${x.lot?` <small>${x.lot==='INDOOR'?'실내':x.lot==='OUTDOOR'?'야외':esc(x.lot)}</small>`:' <small>주차 빈칸</small>'}`,x.id===B.addressId)).join('')}</div></div>
+      <div><div class="step-label">결제</div><div class="chips">${chip('mode','ticket','세차권 차감',B.mode==='ticket')}${chip('mode','postpaid','후불(세차 뒤 결제)',B.mode==='postpaid')}</div></div>
+      <div><div class="step-label">세차 종류</div><div class="chips">${B.products.map((x)=>chip('prod',x.productId,`${esc(x.name)} <small>${B.mode==='ticket'?(x.owned?`세차권 ${x.owned}장`:'세차권 없음'):x.price.toLocaleString()+'원'}</small>`,x.productId===B.productId)).join('')||'<span class="sub">불러오는 중…</span>'}</div></div>
+      <div><div class="step-label">옵션: 가진 옵션권 쓰기</div><div class="chips">${bk.optTickets.length?bk.optTickets.map((o)=>chip('uopt',o.id,`${esc(o.name)} <small>${o.n}장</small>`,B.useOpts.has(o.id))).join(''):'<span class="sub">가진 옵션권 없음</span>'}</div></div>
+      <div><div class="step-label">옵션: 무료로 붙이기</div><div class="chips">${bk.free.map((o)=>chip('free',o.id,esc(o.name),B.free.has(o.id))).join('')}</div>
+        ${B.free.size?`<div class="step-label" style="margin-top:8px">무료 사유 (꼭 골라 주세요)</div><div class="chips">${['재방문 감사','불편 사과','빈 자리 채움','첫 체험'].map((x)=>chip('freason',x,x,B.freeReason===x)).join('')}</div>`:''}
+        <p class="tip">유료 옵션(후불)·세차권+차액은 아직 이 화면에서 못 붙입니다. 필요하면 메모에 적고 운영에 요청해 주세요.</p></div>
+      <div><div class="step-label">시간 <small style="color:var(--meta)">고객 앱 예약 화면과 같은 계산 · 굵은 칸이 지난 담당${B.minutes?` · ${B.minutes}분 기준`:''}</small></div>${slotsHtml}
+        <div class="chips" style="margin-top:6px"><button class="btn" id="prevw" ${!B.from?'disabled':''}>← 앞 주</button><button class="btn" id="nextw">다음 주 →</button></div></div>
+      <div><label class="step-label" for="bmemo">테크니션에게 남길 말</label><textarea id="bmemo" placeholder="예: 공기압 42로 맞춰 달라고 하심">${esc(B.memo)}</textarea></div>
+      <p class="msg" id="bookmsg" role="status"></p>
+      <div class="save-row"><button class="save" id="book" ${R.rid?'disabled':''}>${R.rid?'예약됨':'이대로 예약 잡기'}</button><span class="sub">휴무 무시·강제 배정·취소는 이 화면에서 하지 않습니다</span></div>
+    </div>`;
+  el.querySelectorAll('.chip[data-g]').forEach((b)=>b.onclick=()=>onBookChip(b.dataset.g,b.dataset.v));
+  $('bmemo').oninput=(e)=>{B.memo=e.target.value;};
+  $('nextw').onclick=()=>{const base=B.from||new Date(Date.now()+9*3600e3+864e5).toISOString().slice(0,10);B.from=new Date(Date.parse(base+'T00:00:00Z')+7*864e5).toISOString().slice(0,10);loadSlots();};
+  $('prevw').onclick=()=>{if(!B.from)return;const t=new Date(Date.parse(B.from+'T00:00:00Z')-7*864e5).toISOString().slice(0,10);const tom=new Date(Date.now()+9*3600e3+864e5).toISOString().slice(0,10);B.from=t<=tom?null:t;loadSlots();};
+  $('book').onclick=()=>doBook({});
+}
+function onBookChip(g,v){
+  const n=Number(v);
+  if(g==='car'){B.carId=n;B.productId=null;B.mode=(CARD.booking.cars.find((c)=>c.id===n)?.tickets||0)>0?'ticket':'postpaid';loadSlots();return;}
+  if(g==='addr'){B.addressId=n;loadSlots();return;}
+  if(g==='mode'){B.mode=v;B.productId=null;loadSlots();return;}
+  if(g==='prod'){B.productId=n;loadSlots();return;}
+  if(g==='uopt'){B.useOpts.has(n)?B.useOpts.delete(n):B.useOpts.add(n);loadSlots();return;}
+  if(g==='free'){B.free.has(n)?B.free.delete(n):B.free.add(n);loadSlots();return;}
+  if(g==='freason'){B.freeReason=v;}
+  if(g==='slot'){B.slot=v;}
+  renderBooking();
+}
+function applyOffer(o){
+  const a=o.apply;if(!a)return;
+  B.mode=a.pay;B.useOpts=new Set(a.useOpts||[]);B.free=new Set(a.free||[]);B.freeReason='';B.productId=null;
+  R.offers=new Set([o.name]);R.basis=new Set(a.basis||[]);
+  renderResult();loadSlots().then(()=>{$('booking').scrollIntoView({block:'start',behavior:'smooth'});
+    if(B.free.size){$('bookmsg').className='msg';$('bookmsg').textContent='무료로 붙일 옵션이 골라져 있습니다. 무료 사유를 고르고, 시간을 골라 주세요.';}});
+}
+async function doBook(confirms){
+  const miss=[];if(!B.slot)miss.push('시간');if(!B.productId)miss.push('세차 종류');if(B.free.size&&!B.freeReason)miss.push('무료 사유');
+  const m=$('bookmsg');
+  if(miss.length){m.className='msg err';m.textContent='아직 안 고른 것: '+miss.join(', ');return;}
+  const [startAt,detailerId]=B.slot.split('|');
+  const btn=$('book');btn.disabled=true;btn.textContent='예약하는 중…';
+  try{
+    const r=await api('book',{uid:CUR,carId:B.carId,addressId:B.addressId,productId:B.productId,mode:B.mode,startAt,detailerId:Number(detailerId),useOpts:[...B.useOpts],free:[...B.free],freeReason:B.freeReason,memo:B.memo,lastTechId:CARD.booking.lastTechId,...confirms});
+    if(r.need){
+      if(confirm(r.message)){const k={future:'confirmFuture',dup:'confirmDup',postpaid:'confirmPostpaid'}[r.need];return doBook({...confirms,[k]:true});}
+      btn.disabled=false;btn.textContent='이대로 예약 잡기';m.className='msg';m.textContent='예약하지 않았습니다.';return;
+    }
+    if(!r.ok){btn.disabled=false;btn.textContent='이대로 예약 잡기';m.className='msg err';m.textContent=r.message;if(r.refresh)loadSlots();return;}
+    R.rid=r.rid;R.call='통화함';R.res=B.useOpts.size||B.free.size?'옵션 추가':'예약 잡음';
+    renderResult();
+    btn.textContent='예약됨';m.className='msg ok';m.textContent=r.message+(r.problems?.length?` · 확인 필요: ${r.problems.join(' / ')}`:'')+' · 통화 결과를 미리 골라 두었습니다. 저장해 주세요';
+    $('result').scrollIntoView({block:'start',behavior:'smooth'});
+  }catch(e){btn.disabled=false;btn.textContent='이대로 예약 잡기';m.className='msg err';m.textContent=e.message;}
+}
+
+/* ── 통화 결과 ── */
+function renderResult(){
+  const el=$('result');if(!el)return;
+  const c=CARD;
+  const ch=(g,x,on)=>`<button class="chip" data-r="${g}" data-v="${esc(x)}" aria-pressed="${!!on}">${esc(x)}</button>`;
+  el.innerHTML=`<h3 style="margin:0;font-size:16px">통화 결과 남기기 <small style="font-size:12px;color:var(--meta);font-weight:400">저장하면 건 사람(${esc(LIST?.me?.name||'')})이 자동으로 남습니다</small></h3>
+    <div><div class="step-label">통화</div><div class="chips">${c.calls.map((x)=>ch('call',x,R.call===x)).join('')}</div></div>
+    ${R.call==='통화함'?`
+    <div><div class="step-label">꺼낸 근거 (여러 개)</div><div class="chips">${c.basis.map((x)=>ch('basis',x,R.basis.has(x))).join('')}</div></div>
+    <div><div class="step-label">꺼낸 제안 (여러 개)</div><div class="chips">${[...c.offers.map((o)=>o.name),'다른 제안','제안 안 함'].map((x)=>ch('offer',x,R.offers.has(x))).join('')}</div></div>
+    <div><div class="step-label">결과</div><div class="chips">${c.results.map((x)=>ch('res',x,R.res===x)).join('')}</div></div>`:''}
+    <div><label class="step-label" for="again">다시 연락할 날 (고객이 말한 경우)</label><br><input type="date" id="again"></div>
+    <div><label class="step-label" for="memo">메모 (고객이 한 말)</label><textarea id="memo" placeholder="예: 다음 주 출장이라 12/15 이후에 다시 연락 달라고 함"></textarea></div>
+    <p class="msg" id="savemsg" role="status"></p>
+    <div class="save-row"><button class="save dark" id="save">저장하고 다음 고객</button><span class="sub">시트에는 아직 자동으로 적지 않습니다(시트 권한 받는 중). 시트에도 평소처럼 적어 주세요</span></div>`;
+  el.querySelectorAll('[data-r]').forEach((b)=>b.onclick=()=>{
+    const g=b.dataset.r,v=b.dataset.v;
+    if(g==='call'){R.call=v;if(v!=='통화함')R.res=null;}
+    else if(g==='res')R.res=v;
+    else{const s=g==='basis'?R.basis:R.offers;s.has(v)?s.delete(v):s.add(v);}
+    const memo=$('memo').value,again=$('again').value;renderResult();$('memo').value=memo;$('again').value=again;
+  });
+  $('save').onclick=doSave;
+}
+async function doSave(){
+  const m=$('savemsg');
+  if(!R.call){m.className='msg err';m.textContent='통화 여부를 골라 주세요';return;}
+  if(R.call==='통화함'&&!R.res){m.className='msg err';m.textContent='결과를 골라 주세요';return;}
+  const b=$('save');b.disabled=true;
+  try{
+    const r=await api('save',{uid:CUR,call:R.call,result:R.res,basis:[...R.basis],offers:[...R.offers],memo:$('memo').value,again:$('again').value,rid:R.rid});
+    if(!r.ok)throw new Error(r.message);
+    R.saved=true;toast('저장했습니다');
+    const done=CUR;await loadList();
+    const next=LIST.items.find((x)=>x.group==='now'&&x.uid!==done&&!x.lockedBy);
+    if(next)openCustomer(next.uid);else{CUR=null;$('detail').innerHTML='<div class="panel empty">전화할 차례인 고객을 다 거셨습니다.</div>';}
+  }catch(e){b.disabled=false;m.className='msg err';m.textContent=e.message;}
+}
+
+/* ── 통계 ── */
+async function loadStats(){
+  $('stats').innerHTML='<div class="panel empty">불러오는 중…</div>';
+  try{const s=await api('stats');
+    const tbl=(rows)=>rows.length?`<table class="num"><thead><tr><th>항목</th><th class="r">꺼냄</th><th class="r">예약</th><th class="r">성공률</th></tr></thead><tbody>${rows.map((x)=>`<tr><td>${esc(x.k)}</td><td class="r">${x.n}</td><td class="r">${x.y}</td><td class="r">${(x.y/x.n*100).toFixed(1)}%</td></tr>`).join('')}</tbody></table>`:'<span class="sub">아직 기록이 없습니다</span>';
+    $('stats').innerHTML=`<div class="panel stat-strip num"><div><span>기록한 고객</span><b>${s.total}</b></div><div><span>통화함</span><b>${s.called}</b></div><div><span>예약 잡음</span><b>${s.booked}</b></div><div><span>부재중</span><b>${s.miss}</b></div></div>
+      <div class="cols"><div class="panel sec"><h3>어떤 근거가 먹혔나 <small>통화 때 고른 근거</small></h3>${tbl(s.basis)}</div>
+      <div class="panel sec"><h3>제안별 결과</h3>${tbl(s.offers)}<p class="tip">사람별 순위는 만들지 않습니다. 이 화면에서 남긴 기록만 셉니다.</p></div></div>`;
+  }catch(e){$('stats').innerHTML=`<div class="panel empty err">${esc(e.message)}</div>`;}
+}
+function tab(which){const call=which==='call';$('tab-call').setAttribute('aria-selected',call);$('tab-stats').setAttribute('aria-selected',!call);$('view-call').hidden=!call;$('view-stats').hidden=call;if(!call)loadStats();}
+$('tab-call').onclick=()=>tab('call');$('tab-stats').onclick=()=>tab('stats');
+
+async function enter(){
+  $('gate').hidden=true;$('app').hidden=false;
+  try{await loadList();}catch(e){showGate(e.message);}
+}
+(async()=>{
+  const {data}=await SB.auth.getSession();
+  if(data.session)enter();else showGate();
+  SB.auth.onAuthStateChange((ev,s)=>{if(ev==='SIGNED_IN'&&s&&$('app').hidden)enter();});
+})();
+</script>
+</body>
+</html>
