@@ -6,6 +6,7 @@
 <title>영업 전화</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
+<script src="https://t1.daumcdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js"></script>
 <style>
 :root{
   --orange:#FE5B1B; --orange-soft:#FFE9DF;
@@ -129,6 +130,16 @@ textarea{width:100%;min-height:60px;resize:vertical}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--surface);padding:10px 16px;border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.2);max-width:90vw;z-index:9}
 .back{display:none}
 .empty{padding:40px 20px;color:var(--meta)}
+.addbox{border:1px dashed var(--control);border-radius:8px;padding:12px;margin-top:8px;display:grid;gap:8px}
+.addbox input[type=text]{font:inherit;border:1px solid var(--control);border-radius:8px;padding:8px 10px;background:var(--surface);color:var(--ink);width:100%}
+.addbox select{width:100%}
+#postcode{height:420px;border:1px solid var(--border)}
+.ph{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px}
+.ph a{position:relative;display:block;aspect-ratio:1;border-radius:6px;overflow:hidden;background:var(--active)}
+.ph img{width:100%;height:100%;object-fit:cover;display:block}
+.ph span{position:absolute;left:4px;bottom:4px;font-size:11px;background:rgba(0,0,0,.6);color:#fff;border-radius:3px;padding:0 5px}
+.lb{position:fixed;inset:0;background:rgba(0,0,0,.85);display:flex;align-items:center;justify-content:center;z-index:10;cursor:zoom-out}
+.lb img{max-width:94vw;max-height:90vh}
 @media (max-width:900px){.cols{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:720px){
   .grid{grid-template-columns:minmax(0,1fr)}
@@ -275,12 +286,13 @@ function renderDetail(){
     <div class="step-label" style="margin-top:12px">포인트</div>${h.point?`<ul class="tl">${row(h.point.left.toLocaleString()+'P','포인트',h.point.ends?h.point.ends+' 끝남':'')}</ul><p class="tip" style="margin:6px 0 0">포인트는 이 화면 예약에서 못 씁니다. 고객 앱 결제 때 쓰도록 안내만 해 주세요.</p>`:'<span class="sub">없음</span>'}</div>`;
   const why=c.why?`<div class="panel sec"><h3>왜 끊겼나 <small>${esc(c.why.src)}</small></h3><div class="why-left${c.why.bad?'':' calm'}">${esc(c.why.text)}</div></div>`:'';
   const contacts=c.contacts.length||f.follow.length?`<ul class="tl">${c.contacts.map((x)=>`<li><span class="d num">${esc(String(x.at).slice(5,16))}</span><span>${esc(x.kind)}<span class="sub">${esc(x.text)}</span></span></li>`).join('')}${f.follow.map((x)=>`<li><span class="d">만료 안내</span><span>${esc(x)}</span></li>`).join('')}</ul>`:'<span class="sub">최근 연락 없음</span>';
-  const hist=c.history.map((x)=>`<tr><td class="num">${x.day}</td><td>${esc(x.svc)}<span class="sub">${esc(x.opts||'옵션 없음')} · ${esc(x.pay)}</span></td><td class="r">${esc(x.tech)}${x.score?` ★${x.score}`:''}</td></tr>`).join('');
+  const hist=c.history.map((x)=>`<tr><td class="num">${x.day}<br><button class="btn" data-ph="${x.rid}" style="margin-top:4px">사진</button></td><td>${esc(x.svc)}<span class="sub">${esc(x.opts||'옵션 없음')} · ${esc(x.pay)}</span></td><td class="r">${esc(x.tech)}${x.score?` ★${x.score}`:''}</td></tr>`).join('');
   const fut=c.future.length?`<div class="panel sec"><h3>잡혀 있는 예약</h3><ul class="tl">${c.future.map((x)=>`<li><span class="d num">${esc(x.kst.slice(5))}</span><span>${esc(x.tech)}<span class="sub">${esc(x.opts||'옵션 없음')}</span></span></li>`).join('')}</ul><p class="tip">이 예약을 고치거나 옵션을 붙이는 건 지금은 어드민에서 합니다.</p></div>`:'';
   $('detail').innerHTML=`
     <div><button class="back" id="back">← 목록</button></div>
     <div class="panel who">
-      <div class="who-row"><h2>${esc(c.name)} 고객님</h2><a class="phone num" href="tel:${esc(c.phone.replace(/-/g,''))}">${esc(c.phone)}</a><button class="btn" id="copy">번호 복사</button><a class="btn" href="${esc(c.adminUrl)}" target="_blank" rel="noopener">어드민에서 열기</a></div>
+      <div class="who-row"><h2>${esc(c.name)} 고객님</h2><a class="phone num" href="tel:${esc(c.phone.replace(/-/g,''))}">${esc(c.phone)}</a><button class="btn" id="copy">번호 복사</button><a class="btn" href="${esc(c.adminUrl)}" target="_blank" rel="noopener">어드민에서 열기</a>
+        <span class="chips" style="gap:4px;align-items:center"><span class="sub">성별</span>${[['male','남'],['female','여']].map(([v,l])=>`<button class="chip" style="min-height:30px;padding:3px 12px" data-gender="${v}" aria-pressed="${c.gender===v}">${l}</button>`).join('')}</span></div>
       <div class="facts"><span>${esc(c.area)} · ${esc(c.zone)}</span>${c.sinceDays!==null?`<span>마지막 세차 ${c.sinceDays}일 전</span>`:''}<span>${esc(f.cars[0]||'')}</span></div>
       ${c.flags.length?`<div class="flags">${c.flags.map((x)=>`<span class="flag ${x[0]}">${esc(x[1])}</span>`).join('')}</div>`:''}
       <div class="summary"><div class="line">${esc(c.line)}</div>${c.first?`<div class="first">${esc(c.first)}</div>`:''}</div>
@@ -300,17 +312,35 @@ function renderDetail(){
           <dl class="kv">${kv('세차',`<span class="num">${esc(f.count)}</span><span class="sub">${esc(f.cycle)}</span>`)}${kv('지난 담당',esc(f.lastTech))}${kv('리뷰',esc(f.review))}${kv('주차',esc(f.parking))}${kv('구독',esc(f.sub))}${kv('시트 비고',esc(f.sheetNote))}</dl>
           <details class="more"><summary>더 보기: 차량·유입·광고</summary><dl class="kv">${kv('차량',f.cars.map(esc).join('<br>'))}${kv('유입',esc(f.source))}${kv('광고 수신',esc(f.ad))}</dl></details>
         </div>
+        <div class="panel sec" id="photos"></div>
         <div class="panel sec"><h3>최근 세차 <small>${c.history.length}건 · 담당과 별점</small></h3>
           ${hist?`<table><thead><tr><th>날짜</th><th>종류 · 옵션</th><th class="r">담당</th></tr></thead><tbody>${hist}</tbody></table>`:'<span class="sub">완료한 세차 없음</span>'}</div>
       </div>
     </div>
     <div class="panel result" id="result"></div>`;
   $('back').onclick=()=>$('grid').classList.remove('show-detail');
+  document.querySelectorAll('[data-gender]').forEach((b)=>b.onclick=async()=>{
+    if(CARD.gender===b.dataset.gender)return;
+    try{const r=await api('gender',{uid:CUR,gender:b.dataset.gender});if(!r.ok)throw new Error(r.message);CARD.gender=b.dataset.gender;
+      document.querySelectorAll('[data-gender]').forEach((x)=>x.setAttribute('aria-pressed',String(x.dataset.gender===CARD.gender)));toast(r.message);}catch(e){toast(e.message);}
+  });
   $('copy').onclick=async(e)=>{try{await navigator.clipboard.writeText(c.phone);e.target.textContent='복사됨';}catch{e.target.textContent=c.phone;}};
   document.querySelectorAll('[data-apply]').forEach((b)=>b.onclick=()=>applyOffer(c.offers[+b.dataset.apply]));
+  renderPhotos(c.photos,c.history[0]?.day);
+  document.querySelectorAll('[data-ph]').forEach((b)=>b.onclick=async()=>{
+    $('photos').innerHTML='<h3>세차 사진</h3><span class="sub">불러오는 중…</span>';$('photos').scrollIntoView({block:'start',behavior:'smooth'});
+    try{const r=await api('photos',{uid:CUR,rid:Number(b.dataset.ph)});renderPhotos(r,c.history.find((h)=>h.rid===Number(b.dataset.ph))?.day);}catch(e){$('photos').innerHTML=`<h3>세차 사진</h3><span class="sub err">${esc(e.message)}</span>`;}
+  });
   renderBooking();renderResult();
 }
 
+function renderPhotos(p,day){
+  const el=$('photos');if(!el)return;
+  if(!p||!p.images?.length){el.innerHTML=`<h3>세차 사진 <small>${esc(day||'')}</small></h3><span class="sub">사진 없음</span>`;return;}
+  el.innerHTML=`<h3>세차 사진 <small>${esc(day||'')} · ${esc(p.tech)} · 외부 사진에서 주차 환경(지하·야외)을 확인하세요</small></h3>
+    <div class="ph">${p.images.map((x)=>`<a href="${esc(x.url)}" data-big="${esc(x.url)}"><img loading="lazy" src="${esc(x.url)}" alt="${x.out?'외부':'실내'} ${x.status}"><span>${x.out?'외부':'실내'} ${x.status}</span></a>`).join('')}</div>`;
+  el.querySelectorAll('[data-big]').forEach((a)=>a.onclick=(e)=>{e.preventDefault();const d=document.createElement('div');d.className='lb';d.innerHTML=`<img src="${a.dataset.big}" alt="">`;d.onclick=()=>d.remove();document.body.appendChild(d);});
+}
 /* ── 예약 칸 ── */
 const chip=(g,v,label,on,extra='')=>`<button class="chip${extra}" data-g="${g}" data-v="${esc(v)}" aria-pressed="${!!on}">${label}</button>`;
 async function loadSlots(){
@@ -329,7 +359,8 @@ async function loadSlots(){
 function renderBooking(){
   const el=$('booking'); if(!el||!B)return;
   const bk=CARD.booking;
-  if(!bk.cars.length||!bk.addrs.length){el.innerHTML='<h3>예약 잡기</h3><p class="sub">등록된 차량이나 주소가 없어 이 화면에서 잡을 수 없습니다. 어드민에서 차량·주소를 먼저 넣어 주세요.</p>';return;}
+  if(!bk.cars.length||!bk.addrs.length){el.innerHTML=`<h3>예약 잡기</h3><p class="sub">${!bk.cars.length?'등록된 차량이 없습니다. ':''}${!bk.addrs.length?'등록된 주소가 없습니다. ':''}먼저 추가해 주세요.</p>
+    <div class="chips">${!bk.cars.length?'<button class="btn" id="addcarbtn">+ 차량 추가</button>':''}${!bk.addrs.length?'<button class="btn" id="addaddrbtn">+ 주소 추가</button>':''}</div><div id="addcar"></div><div id="addaddr"></div>`;bindAdd();return;}
   const car=bk.cars.find((x)=>x.id===B.carId);
   const p=B.products.find((x)=>x.productId===B.productId);
   const ownedAny=B.products.filter((x)=>x.owned>0);
@@ -341,8 +372,8 @@ function renderBooking(){
   el.innerHTML=`<h3>예약 잡기 <small>잡으면 바로 들어가고 고객에게 확정 알림톡이 갑니다</small></h3>
     <div class="why-left calm" style="margin-bottom:14px">${head}</div>
     <div style="display:grid;gap:14px">
-      <div><div class="step-label">차량</div><div class="chips">${bk.cars.map((x)=>chip('car',x.id,`${esc(x.label)}${x.tickets?` <small>세차권 ${x.tickets}장</small>`:''}`,x.id===B.carId)).join('')}</div></div>
-      <div><div class="step-label">주소</div><div class="chips">${bk.addrs.map((x)=>chip('addr',x.id,`${esc(x.label)}${x.lot?` <small>${x.lot==='INDOOR'?'실내':x.lot==='OUTDOOR'?'야외':esc(x.lot)}</small>`:' <small>주차 빈칸</small>'}`,x.id===B.addressId)).join('')}</div></div>
+      <div><div class="step-label">차량</div><div class="chips">${bk.cars.map((x)=>chip('car',x.id,`${esc(x.label)}${x.tickets?` <small>세차권 ${x.tickets}장</small>`:''}`,x.id===B.carId)).join('')}<button class="btn" id="addcarbtn">+ 차량 추가</button></div><div id="addcar"></div></div>
+      <div><div class="step-label">주소</div><div class="chips"><button class="btn" id="addaddrbtn" style="order:9">+ 주소 추가</button>${bk.addrs.map((x)=>chip('addr',x.id,`${esc(x.label)}${x.lot?` <small>${x.lot==='INDOOR'?'실내':x.lot==='OUTDOOR'?'야외':esc(x.lot)}</small>`:' <small>주차 빈칸</small>'}`,x.id===B.addressId)).join('')}</div><div id="addaddr"></div></div>
       <div><div class="step-label">주차 <small style="color:var(--meta)">겨울엔 실내로 확인돼야 10·12·14시 말고도 잡힙니다. 통화로 여쭤보고 눌러 주세요</small></div><div class="chips">${(()=>{const a=bk.addrs.find((x)=>x.id===B.addressId);return chip('lot','INDOOR','실내(지하)',a?.lot==='INDOOR')+chip('lot','OUTDOOR','야외',a?.lot==='OUTDOOR')+(a&&!a.lot?' <span class="sub" style="align-self:center">지금 빈칸</span>':'');})()}</div></div>
       <div><div class="step-label">결제</div><div class="chips">${chip('mode','ticket','세차권 차감',B.mode==='ticket')}${chip('mode','postpaid','후불(세차 뒤 결제)',B.mode==='postpaid')}</div></div>
       <div><div class="step-label">세차 종류</div><div class="chips">${B.products.map((x)=>chip('prod',x.productId,`${esc(x.name)} <small>${B.mode==='ticket'?(x.owned?`세차권 ${x.owned}장`:'세차권 없음'):x.price.toLocaleString()+'원'}</small>`,x.productId===B.productId)).join('')||'<span class="sub">불러오는 중…</span>'}</div></div>
@@ -358,9 +389,56 @@ function renderBooking(){
     </div>`;
   el.querySelectorAll('.chip[data-g]').forEach((b)=>b.onclick=()=>onBookChip(b.dataset.g,b.dataset.v));
   $('bmemo').oninput=(e)=>{B.memo=e.target.value;};
+  bindAdd();
   $('nextw').onclick=()=>{const base=B.from||new Date(Date.now()+9*3600e3+864e5).toISOString().slice(0,10);B.from=new Date(Date.parse(base+'T00:00:00Z')+7*864e5).toISOString().slice(0,10);loadSlots();};
   $('prevw').onclick=()=>{if(!B.from)return;const t=new Date(Date.parse(B.from+'T00:00:00Z')-7*864e5).toISOString().slice(0,10);const tom=new Date(Date.now()+9*3600e3+864e5).toISOString().slice(0,10);B.from=t<=tom?null:t;loadSlots();};
   $('book').onclick=()=>doBook({});
+}
+/* 차량·주소 추가 */
+let META=null;
+function bindAdd(){ if($('addcarbtn'))$('addcarbtn').onclick=openAddCar; if($('addaddrbtn'))$('addaddrbtn').onclick=openAddAddr; }
+async function refreshCard(pick){
+  const c=await api('card',{uid:CUR});if(c.error)throw new Error(c.error);CARD=c;
+  if(pick?.carId)B.carId=pick.carId; else if(!CARD.booking.cars.some((x)=>x.id===B.carId))B.carId=CARD.booking.cars[0]?.id||null;
+  if(pick?.addressId)B.addressId=pick.addressId; else if(!CARD.booking.addrs.some((x)=>x.id===B.addressId))B.addressId=CARD.booking.addrs[0]?.id||null;
+  if(!pick?.carId&&!pick?.addressId){}
+  renderDetail(); if(B.carId&&B.addressId)loadSlots();
+}
+async function openAddCar(){
+  const box=$('addcar');if(box.innerHTML){box.innerHTML='';return;}
+  box.innerHTML='<div class="addbox"><span class="sub">차종 목록 불러오는 중…</span></div>';
+  try{META=META||await api('carMeta');}catch(e){box.innerHTML=`<div class="addbox err">${esc(e.message)}</div>`;return;}
+  box.innerHTML=`<div class="addbox"><b>차량 추가</b>
+    <select id="cbrand"><option value="">브랜드</option>${META.brands.map((b)=>`<option value="${b.id}">${esc(b.name)}</option>`).join('')}</select>
+    <select id="cmodel" disabled><option value="">차종</option></select>
+    <input type="text" id="cplate" placeholder="차량번호 (예: 12가3456, 모르면 비워 두기)">
+    <div class="save-row"><button class="save dark" id="csave">추가</button><span class="msg" id="cmsg"></span></div></div>`;
+  $('cbrand').onchange=(e)=>{const b=Number(e.target.value);const ms=META.models.filter((x)=>x.b===b);$('cmodel').disabled=!ms.length;$('cmodel').innerHTML='<option value="">차종</option>'+ms.map((x)=>`<option value="${x.id}">${esc(x.name)}</option>`).join('');};
+  $('csave').onclick=async()=>{const m=$('cmsg');$('csave').disabled=true;
+    try{const r=await api('addCar',{uid:CUR,brandId:Number($('cbrand').value),modelId:Number($('cmodel').value),plate:$('cplate').value});
+      if(!r.ok)throw new Error(r.message);toast(r.message);await refreshCard({carId:r.carId});}
+    catch(e){m.className='msg err';m.textContent=e.message;$('csave').disabled=false;}};
+}
+function openAddAddr(){
+  const box=$('addaddr');if(box.innerHTML){box.innerHTML='';return;}
+  if(!window.daum?.Postcode){box.innerHTML='<div class="addbox err">주소 검색을 불러오지 못했습니다. 새로 고침 해 주세요</div>';return;}
+  box.innerHTML=`<div class="addbox"><b>주소 추가</b><div id="postcode"></div><div id="afill" hidden>
+    <div id="apicked" style="font-weight:600"></div>
+    <input type="text" id="adetail" placeholder="상세 주소 (동·호수)">
+    <div class="chips"><span class="sub" style="align-self:center">주차</span><button class="chip" data-alot="INDOOR" aria-pressed="false">실내(지하)</button><button class="chip" data-alot="OUTDOOR" aria-pressed="false">야외</button></div>
+    <div class="save-row"><button class="save dark" id="asave">추가</button><span class="msg" id="amsg"></span></div></div></div>`;
+  let picked=null, lot='';
+  new daum.Postcode({width:'100%',height:'100%',oncomplete:(d)=>{
+    picked={address:d.roadAddress||d.address,jibunAddress:d.jibunAddress||d.autoJibunAddress||'',sido:d.sido,sigungu:d.sigungu,dong:d.bname||d.bname2||d.bname1||'',zonecode:d.zonecode,buildingName:d.buildingName||'',apartmentYn:d.apartment==='Y'};
+    $('postcode').hidden=true;$('afill').hidden=false;$('apicked').textContent=`${picked.address}${picked.buildingName?' ('+picked.buildingName+')':''}`;$('adetail').focus();
+  }}).embed($('postcode'));
+  box.querySelectorAll('[data-alot]').forEach((b)=>b.onclick=()=>{lot=b.dataset.alot;box.querySelectorAll('[data-alot]').forEach((x)=>x.setAttribute('aria-pressed',String(x===b)));});
+  box.addEventListener('click',async(e)=>{if(e.target.id!=='asave')return;const m=$('amsg');
+    if(!picked){m.className='msg err';m.textContent='주소를 골라 주세요';return;}
+    e.target.disabled=true;
+    try{const r=await api('addAddress',{uid:CUR,...picked,detailAddress:$('adetail').value,parkingLotType:lot});
+      if(!r.ok)throw new Error(r.message);toast(r.message);await refreshCard({addressId:r.addressId});}
+    catch(err){m.className='msg err';m.textContent=err.message;e.target.disabled=false;}});
 }
 function onBookChip(g,v){
   const n=Number(v);
