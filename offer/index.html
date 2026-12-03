@@ -159,8 +159,19 @@ textarea{width:100%;min-height:60px;resize:vertical}
     <div class="tabs" role="tablist">
       <button role="tab" id="tab-call" aria-selected="true">전화</button>
       <button role="tab" id="tab-stats" aria-selected="false">기록·통계</button>
+      <button class="btn" id="wishbtn" aria-expanded="false">화면에 바라는 점 적기</button>
       <button class="btn" id="logout">로그아웃</button>
     </div>
+  </div>
+  <div class="panel sec" id="wish" hidden style="margin-bottom:16px">
+    <h3>화면에 바라는 점 <small>적으면 운영(강희준)에게 바로 갑니다. 지금 보던 고객이 있으면 같이 붙습니다</small></h3>
+    <div class="chips" id="wtype">
+      <button class="chip" data-w="want" aria-pressed="false">있으면 좋겠는 것</button>
+      <button class="chip" data-w="info" aria-pressed="false">화면 밖에서 알게 된 정보</button>
+      <button class="chip" data-w="work" aria-pressed="false">화면 밖에서 처리한 일</button>
+    </div>
+    <textarea id="wtext" style="margin-top:10px" placeholder="예: 고객이 차를 바꿨다고 해서 어드민에서 차량을 새로 넣었음 / 지난 결제 금액이 보였으면 좋겠음"></textarea>
+    <div class="save-row" style="margin-top:10px"><button class="save dark" id="wsend">보내기</button><span class="msg" id="wmsg" role="status"></span></div>
   </div>
   <section id="view-call">
     <div class="grid" id="grid">
@@ -444,9 +455,22 @@ async function loadStats(){
     const tbl=(rows)=>rows.length?`<table class="num"><thead><tr><th>항목</th><th class="r">꺼냄</th><th class="r">예약</th><th class="r">성공률</th></tr></thead><tbody>${rows.map((x)=>`<tr><td>${esc(x.k)}</td><td class="r">${x.n}</td><td class="r">${x.y}</td><td class="r">${(x.y/x.n*100).toFixed(1)}%</td></tr>`).join('')}</tbody></table>`:'<span class="sub">아직 기록이 없습니다</span>';
     $('stats').innerHTML=`<div class="panel stat-strip num"><div><span>기록한 고객</span><b>${s.total}</b></div><div><span>통화함</span><b>${s.called}</b></div><div><span>예약 잡음</span><b>${s.booked}</b></div><div><span>부재중</span><b>${s.miss}</b></div></div>
       <div class="cols"><div class="panel sec"><h3>어떤 근거가 먹혔나 <small>통화 때 고른 근거</small></h3>${tbl(s.basis)}</div>
-      <div class="panel sec"><h3>제안별 결과</h3>${tbl(s.offers)}<p class="tip">사람별 순위는 만들지 않습니다. 이 화면에서 남긴 기록만 셉니다.</p></div></div>`;
+      <div class="panel sec"><h3>제안별 결과</h3>${tbl(s.offers)}<p class="tip">사람별 순위는 만들지 않습니다. 이 화면에서 남긴 기록만 셉니다.</p></div></div>
+      <div class="panel sec"><h3>화면에 바라는 점 <small>최근 30건</small></h3>${(s.wishes||[]).length?`<ul class="tl">${s.wishes.map((w)=>`<li><span class="d num">${esc(String(w.at).slice(5))}</span><span>${esc(w.type)} · ${esc(w.by)}<span class="sub" style="color:var(--ink)">${esc(w.text)}</span></span></li>`).join('')}</ul>`:'<span class="sub">아직 없습니다</span>'}</div>`;
   }catch(e){$('stats').innerHTML=`<div class="panel empty err">${esc(e.message)}</div>`;}
 }
+let WT='';
+$('wishbtn').onclick=()=>{const w=$('wish');w.hidden=!w.hidden;$('wishbtn').setAttribute('aria-expanded',String(!w.hidden));if(!w.hidden)$('wtext').focus();};
+$('wtype').onclick=(e)=>{const b=e.target.closest('[data-w]');if(!b)return;WT=b.dataset.w;document.querySelectorAll('#wtype .chip').forEach((x)=>x.setAttribute('aria-pressed',String(x===b)));};
+$('wsend').onclick=async()=>{
+  const m=$('wmsg');if(!WT){m.className='msg err';m.textContent='종류를 골라 주세요';return;}
+  if(!$('wtext').value.trim()){m.className='msg err';m.textContent='내용을 적어 주세요';return;}
+  $('wsend').disabled=true;
+  try{const r=await api('wish',{type:WT,text:$('wtext').value,uid:CUR||0});if(!r.ok)throw new Error(r.message);
+    m.className='msg ok';m.textContent=r.message;$('wtext').value='';}
+  catch(e){m.className='msg err';m.textContent=e.message;}
+  $('wsend').disabled=false;
+};
 function tab(which){const call=which==='call';$('tab-call').setAttribute('aria-selected',call);$('tab-stats').setAttribute('aria-selected',!call);$('view-call').hidden=!call;$('view-stats').hidden=call;if(!call)loadStats();}
 $('tab-call').onclick=()=>tab('call');$('tab-stats').onclick=()=>tab('stats');
 
