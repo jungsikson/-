@@ -221,9 +221,11 @@ function renderQueue(){
       return `<li><button aria-current="${CUR===x.uid}" data-uid="${x.uid}" data-locked="${locked}"><span class="q-name">${esc(x.name)}</span>${st}<span class="q-sub">${esc(sub)}</span></button></li>`;
     }).join('')+'</ul>'+(total>xs.length?`<button class="more-btn" data-more="${g}">${total-xs.length}명 더 보기</button>`:'');
   }).join('')||'<p class="empty">목록이 비어 있습니다.</p>';
+  if(LIST.me.isAdmin&&/^\d{2,7}$/.test(f))$('queue').insertAdjacentHTML('afterbegin',`<button class="more-btn" data-open="${f}">고객 번호 ${f} 열기 (운영 계정만)</button>`);
 }
 $('search').addEventListener('input',(e)=>{FILTER=e.target.value;renderQueue();});
 $('queue').addEventListener('click',(e)=>{
+  const ob=e.target.closest('[data-open]'); if(ob){openCustomer(Number(ob.dataset.open));return;}
   const mb=e.target.closest('[data-more]'); if(mb){SHOW[mb.dataset.more]+=60;renderQueue();return;}
   const b=e.target.closest('button[data-uid]'); if(!b||b.dataset.locked==='true')return;
   openCustomer(Number(b.dataset.uid));
